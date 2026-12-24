@@ -31,5 +31,3 @@ Read the files around yours and write like them: short plain names, dense modern
 ## A release
 
 Change the version in `src/Assembly.cs`, the only place where it is written, and add a chapter to `CHANGELOG.md`. Then push the tag: `v1.0.0` for version 1.0.0. GitHub builds `Pouch.exe`, runs the unit tests and prepares a draft of the release with the file, its SHA-256 and the notes. Try that file, then publish the draft by hand.
-
-Before the repository is public, turn on **Private vulnerability reporting** in its settings, under Security. `SECURITY.md` and `CODE_OF_CONDUCT.md` send people to a button that is not there without it.

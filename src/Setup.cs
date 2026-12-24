@@ -252,7 +252,7 @@ sealed class SetupWindow : Popup
     }
 
     /// <summary>All of the screen that the taskbar leaves.</summary>
-    void Fill() { if (over || gone || WindowState != WindowState.Normal) return; home = core.Now(home); var a = home.Screen.Work; if (a.ToString() == place.ToString()) return; place = a; if (stage.On) stage.Back(); Place(a); }
+    void Fill() { if (over || gone || WindowState != WindowState.Normal) return; home = home.Seat == null ? core.HomeAt(home.Screen.Monitor.Centre) : core.Now(home); var a = home.Screen.Work; if (a.ToString() == place.ToString()) return; place = a; if (stage.On) stage.Back(); Place(a); }
 
     /// <summary>On the screen it was asked from, also when it is open on another one.</summary>
     public void Open(Home at)

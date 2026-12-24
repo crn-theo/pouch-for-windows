@@ -115,6 +115,13 @@ static partial class Hands
     static void Hit(SetupWindow w, string name) { var b = On(w, name); Check(b != null, "there is " + name); if (b == null) return; b.Focus(); Click(b); Pump(60); }
     static void Record(SetupWindow w, uint mods, uint vk) => typeof(KeyRecorder).GetMethod("Finish", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(Secret<KeyRecorder>(w.Page, "recorder"), new object[] { mods, vk });
 
+    /// <summary>A screen without a pocket changes too: the page is as large as it is now, not as it was.</summary>
+    static void TestSetupKnowsItsScreen()
+    {
+        var c = Fresh("screen"); var w = Setup(); var now = c.HomeAt(new(10, 10)); var work = now.Screen.Work; w.Open(new Home(default, new Native.MONITORINFO { Monitor = now.Screen.Monitor, Work = new(work.Left, work.Top, work.Right - 400, work.Bottom - 300) }, now.Scale)); Pump(200);
+        Native.GetWindowRect(w.Handle, out var at); Check(at.ToString() == work.ToString(), $"the page takes what the taskbar leaves: {at} for {work}");
+    }
+
     static void TestSetupEnterGoesOn()
     {
         var c = Fresh("goeson"); var w = Setup(); var asked = 0; string give = null; var was = SetupWindow.Ask; SetupWindow.Ask = _ => { asked++; return give; }; string F(string n) { var d = Path.Combine(Of(c, "more"), n); Directory.CreateDirectory(d); return d; }

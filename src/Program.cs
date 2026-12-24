@@ -24,7 +24,7 @@ static class Program
         // Our windows are small: drawing them without the graphics card is just as smooth and halves the memory.
         System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         var app = MakeApp();
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write("fatal", e.ExceptionObject as Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { Log.Release(); Log.Write("fatal", e.ExceptionObject as Exception); };
         app.DispatcherUnhandledException += (_, e) => { Log.Write("interface", e.Exception); e.Handled = true; };
         var core = new Core(data, name);
         var code = 0; app.Dispatcher.BeginInvoke(new Action(() =>

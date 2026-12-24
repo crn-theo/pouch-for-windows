@@ -72,7 +72,7 @@ A small pocket in the Windows 11 taskbar, with your latest screenshots and downl
 <summary><b>Windows does not offer "Run anyway"</b></summary>
 <br>
 
-Computers of companies, and those with Smart App Control turned on, only run signed programs. Pouch cannot run there for now.
+Some company computers, and those with Smart App Control turned on, only run signed programs. Pouch cannot run there for now.
 
 </details>
 
@@ -100,7 +100,7 @@ gh attestation verify Pouch.exe --repo crn-theo/pouch-for-windows
 
 **Update:** run the newer `Pouch.exe`. It asks the older one to quit and takes its place, with your list and your settings. Settings shows the version.
 
-**Remove:** turn off **Open at login** in Settings, right-click the pocket, **Quit**, then delete `Pouch.exe` and the folder `%LOCALAPPDATA%\Pouch`. Your saved screenshots are separate, in `%USERPROFILE%\Pouch`: delete them only if you no longer want them.
+**Remove:** turn off **Open at login** in Settings, right-click the pocket, **Quit Pouch**, then delete `Pouch.exe` and the folder `%LOCALAPPDATA%\Pouch`. Your saved screenshots are separate, in `%USERPROFILE%\Pouch`: delete them only if you no longer want them.
 
 </details>
 
@@ -139,7 +139,7 @@ No administrator rights, no service, no driver. This is all of it:
 - **The keyboard.** Windows tells Pouch about its one shortcut, and nothing else you type. The whole keyboard is listened to only while you record a new shortcut, for 12 seconds at most. Pouch presses keys in one case: you chose an item with `Enter` in the panel, and it pastes for you in the app you came from.
 - **The taskbar.** The pocket is a small window inside it. Nothing is loaded into Explorer, and nothing else of it is changed.
 - **The start of Windows.** One entry in your own list of startup apps, only while **Open at login** is on.
-- **The network.** Nothing. The code uses one thing from `System.Net`, `WebUtility`, which turns `&amp;` into `&`: search the sources for it. A firewall rule that blocks `Pouch.exe` changes nothing.
+- **The network.** Pouch opens no connection of its own; a file kept on a server is reached through Windows, as in Explorer. The code uses one thing from `System.Net`, `WebUtility`, which turns `&amp;` into `&`: search the sources for it. A firewall rule that blocks `Pouch.exe` changes nothing.
 
 </details>
 
@@ -147,7 +147,7 @@ No administrator rights, no service, no driver. This is all of it:
 <summary><b>Known limits</b></summary>
 <br>
 
-- Windows 11 only. Its own words are in English. It reads pictures in one language, the first of your Windows languages that it knows.
+- Windows 11 only, and in English only. It reads pictures in one language, the first of your Windows languages that it knows.
 - Text read from a picture can hold a mistake, above all in very small print. Check a code before you rely on it.
 - Pasting gives a path in stand-alone terminals (`Ctrl+V` in Windows Terminal, `Shift+Insert` in Git Bash) and where an app asks for a file. In the terminal of VS Code it works as usual. In a WSL tab, use **Copy WSL path** in the menu.
 - The pocket and the panel are visible when you share your whole screen. **Show in the taskbar** in Settings, More, hides the pocket.
@@ -169,7 +169,7 @@ ShareX captures, edits and shares far more, and `Win+V` also remembers the text 
 
 [![build](https://github.com/crn-theo/pouch-for-windows/actions/workflows/build.yml/badge.svg)](https://github.com/crn-theo/pouch-for-windows/actions/workflows/build.yml)
 
-It needs only Windows 11 and [PowerShell 7](https://aka.ms/powershell), which brings the compiler. Nothing is downloaded, and there is no dependency.
+It needs only Windows 11 and [PowerShell 7](https://aka.ms/powershell), which brings the compiler, plus Git if you clone. Nothing is downloaded, and there is no dependency.
 
 ```powershell
 git clone https://github.com/crn-theo/pouch-for-windows

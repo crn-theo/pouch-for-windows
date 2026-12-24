@@ -45,25 +45,24 @@ static class Layout
         return Regex.Replace(t, @"(?<=\d[.,:]?)(?<![A-Z]\d)[oO]+(?![\p{L}_])|(?<=\d[.,])[eoOØø]{2,}(?![\p{L}\d_])", m => new string('0', m.Length));
     }
 
-    /// <summary>The 0 of code fonts is crossed, and the engine takes it for an Ø, a € or an @, and an open 4 for a U. In a number, a code or an address there is no doubt.
-    /// København, 50øre, Ø12 (a diameter), 12€50 and me@10.0.0.1 stay what they are.</summary>
+    /// <summary>The 0 of code fonts is crossed, and the engine takes it for an Ø. In a number, a code or an address there is no doubt. København, 50øre and Ø12 (a diameter) stay what they are.
+    /// It can also take it for a € or an @, and a 4 for a U. Those are left alone: a price or an address put wrong would be worse than a code that is not found.</summary>
     internal static string Codes(string t)
     {
         // Most words hold nothing to put right.
-        if (!t.Any(c => char.IsDigit(c) || c is 'Ø' or 'ø' or '€' or '@' or ':') && t.IndexOf(".O", StringComparison.Ordinal) < 0) return t; string Each(string rule) => t = Regex.Replace(t, rule, m => Swap(m.Value));
+        if (!t.Any(c => char.IsDigit(c) || c is 'Ø' or 'ø' or ':') && t.IndexOf(".O", StringComparison.Ordinal) < 0 && t.IndexOf("//", StringComparison.Ordinal) < 0) return t; string Each(string rule) => t = Regex.Replace(t, rule, m => Swap(m.Value));
         // The slashes of an address with a line under it look like brackets. One that never closes is none.
         t = Regex.Replace(t, @"\b(https?|ftp|wss?)(:/[(|/]|:/\[(?![\da-fA-F]*:)|:[(|]/|:/|:,?'/|[•.][.']//)(?=[\p{L}\d\[])", "$1://"); t = Regex.Replace(t, @"(?<=\b(https?|ftp)://[^\s()]*)\((?=\w[^\s()]*(\s|$))", "/");
         // An address of four numbers. An identifier in five parts, or a long number in hexadecimal: they know no letter after f.
-        Each($@"(?<![\p{{L}}\d.])(?=[^\s]*[\dØø])(?![€@]){Num}{{1,3}}(\.{Num}{{1,3}}){{3}}(?![\p{{L}}\d])");
+        Each($@"(?<![\p{{L}}\d.])(?=[^\s]*[\dØø]){Num}{{1,3}}(\.{Num}{{1,3}}){{3}}(?![\p{{L}}\d])");
         t = Regex.Replace(t, $@"(?<![\p{{L}}\d])({Hex}{{8}}(-{Hex}{{4}}){{3}}-{Hex}{{12}}|{Hex}{{7,}})(?![\p{{L}}\d])", m => m.Value.Count(c => char.IsDigit(c) || Crossed.IndexOf(c) >= 0) * 3 > m.Length && m.Value.Any(char.IsDigit) && m.Value.Any(c => Crossed.IndexOf(c) >= 0) ? Swap(m.Value) : m.Value);
         // 0x80070005 and 1.0.0, whose first letters say what they are.
-        t = Regex.Replace(t, $@"(?<![\p{{L}}\d])[0OoØø@]x(?=[^\s]*\d)([\dA-Fa-fSOolIØø€@Uuq]{{4,}})(?![\p{{L}}\d])", m => "0x" + Swap(m.Groups[1].Value)); Each(@"(?<![\p{L}\d.])(?=[\w.]*\d|[IlO]\.O\.O)[IlOØø\d]{1,3}(\.[IOØø\d]{1,3}){2}(?![\p{L}\d]|\.\p{L})");
+        t = Regex.Replace(t, $@"(?<![\p{{L}}\d])[0OoØø]x(?=[^\s]*\d)([\dA-Fa-fSOolIØø]{{4,}})(?![\p{{L}}\d])", m => "0x" + Swap(m.Groups[1].Value)); Each(@"(?<![\p{L}\d.])(?=[\w.]*\d|[IlO]\.O\.O)[IlOØø\d]{1,3}(\.[IOØø\d]{1,3}){2}(?![\p{L}\d]|\.\p{L})");
         // A number that begins with a digit, or goes on after a sign. 500. The end of a code in capitals.
         Each(@"(?<![\p{L}\d])((?<=\d[.,:_-])|(?=\d))(?=[^\s]*[Øø])[\dSOØøI]+(?![\p{L}\d])"); Each(@"(?<![\p{L}\d])S(?=O*[Øø0])[OØø0]{2,}(?![\p{L}\d])"); Each(@"(?<=(?<![\p{L}\d])[A-Z]{2,}?)(?=[OI]*[\dØ])(?=[OI\d]*Ø)[OØI\d]*\d[OØI\d]*(?![\p{L}\d])");
-        Each(@"(?<![\p{L}\d])[Øø@](?=[xX][\da-fA-FØø€@]{2}|[.,]\d)|(?<=[.,:_-])[Øø](?=[.,:_-])|(?<=\d)(Ø+|ø+(?=[^\p{L}]|[a-f]|$))");
-        Each(@"(?<=(?<![\p{L}\d])\p{L}?\d+)@+(?![\p{L}@]|\d+\.\d|\dx)|(?<=[A-Z.,:-])@+(?=\d+(?![\d.]))|(?<=\d)€€+|(?<=\d)€(?=\d(?!\d)|\d{3}|\d*[a-f])|(?<=\d)[Uuq]+(?=\d)|(?<=\d[-_])(?![€@]\d)(?=[^\s]*\d)[\dOØ€@Uu]{3,}(?![\p{L}\d])"); return t;
+        Each(@"(?<![\p{L}\d])[Øø](?=[xX][\da-fA-FØø]{2}|[.,]\d)|(?<=\d)(Ø+|ø+(?=[^\p{L}]|[a-f]|$))"); return t;
     }
-    const string Num = "[\\dSOØøIl€@]", Hex = "[\\da-fSOolIØø€@Uuq]"; const string Crossed = "Øø€@Uuq";
+    const string Num = "[\\dSOØøIl]", Hex = "[\\da-fSOolIØø]", Crossed = "Øø";
 
     /// <summary>What stands at the same height, from left to right, top row first.</summary>
     static List<List<Seen>> Rows(List<Seen> words)
@@ -177,14 +176,14 @@ static class Layout
         // "10ca1host": a word with no other digit than 1 and 0 has none at all.
         return t.Length > 4 && t.Count(char.IsLetter) * 3 > t.Length * 2 && t.Where(char.IsDigit).All(c => c == '1') && !char.IsDigit(t[t.Length - 1]) ? t.Replace('1', 'l') : t;
     }
-    static string Swap(string t) => new(t.Select(c => c switch { 'S' => '5', 'O' or 'o' or 'Ø' or 'ø' or '€' or '@' => '0', 'l' or 'I' => '1', 'U' or 'u' or 'q' => '4', _ => c }).ToArray());
+    static string Swap(string t) => new(t.Select(c => c switch { 'S' => '5', 'O' or 'o' or 'Ø' or 'ø' => '0', 'l' or 'I' => '1', _ => c }).ToArray());
 
     /// <summary>Two readings of one word seldom go wrong at the same place. In a number, the one that says a digit is right, and a crossed 0 looks like 6, 8 or 9 but they never look like it.
     /// S24, H2O and B2B begin or end with a letter all the same: only one that follows a digit, and more of a number, is in doubt.</summary>
     internal static string Agreed(string a, string b)
     {
         if (a.Length != b.Length || a == b || !a.Any(char.IsDigit)) return a; bool Is(int k, Func<char, bool> what) => k >= 0 && k < a.Length && what(a[k]); bool Digit(int k) => Is(k, char.IsDigit) || k >= 0 && k < b.Length && char.IsDigit(b[k]);
-        return new(a.Select((c, k) => !char.IsDigit(b[k]) || !Digit(k - 1) && !Digit(k + 1) ? c : c is '6' or '8' or '9' ? b[k] == '0' ? '0' : c : c is '€' or '@' || char.IsLetter(c) && Digit(k - 1) && (Digit(k + 1) || !Is(k + 1, char.IsLetter) && !Is(k - 2, char.IsLetter)) ? b[k] : c).ToArray());
+        return new(a.Select((c, k) => !char.IsDigit(b[k]) || !Digit(k - 1) && !Digit(k + 1) ? c : c is '6' or '8' or '9' ? b[k] == '0' ? '0' : c : char.IsLetter(c) && Digit(k - 1) && (Digit(k + 1) || !Is(k + 1, char.IsLetter) && !Is(k - 2, char.IsLetter)) ? b[k] : c).ToArray());
     }
 
     /// <summary>What a second reading saw where the first one saw nothing, or only the beginning of a word.</summary>
