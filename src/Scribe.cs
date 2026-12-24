@@ -98,10 +98,18 @@ static class Scribe
         if (helper == null) return; try { helper.StandardInput.BaseStream.Close(); } catch (Exception e) when (e is IOException or InvalidOperationException) { } helper.Dispose(); helper = null;
     }
 
+#if TEST
+    internal const string Tongue = "POUCH_READS";
+    /// <summary>From here on, pictures are read in this language only, as on a Windows that knows no other. Null: as this one is set.</summary>
+    internal static void ReadIn(string language) { lock (Gate) { Leave(); Environment.SetEnvironmentVariable(Tongue, language); } }
+#endif
+
     // ---- in the second process
 
     public static int Serve()
     {
+        // The rules for words are more than the 15 that .NET keeps ready: the others would be made anew for each word.
+        System.Text.RegularExpressions.Regex.CacheSize = 100;
         // A file that brings it down is no business of the error reports of Windows, which could keep a copy of what was being read.
         Native.SetErrorMode(3);
         // Busy with a file when Pouch goes away, it would never notice. Ending at once loses nothing: it writes nothing.
@@ -136,15 +144,50 @@ static class Scribe
         /// </summary>
         static string Read(BitmapSource s, int times)
         {
-            var many = (double)s.PixelWidth * s.PixelHeight; var found = Find(s, many < 4.2e6 ? 1.5 : 1); if (times > 1 && many < 9e6) found = Layout.Both(found, Find(s, many < 1.4e6 ? 3 : many < 4.2e6 ? 2 : 1.5));
-            if (many < 40e6) { var f = new FormatConvertedBitmap(s, PixelFormats.Bgra32, null, 0); int w = f.PixelWidth, h = f.PixelHeight; var px = new byte[w * 4 * h]; f.CopyPixels(px, w * 4, 0); found = Layout.Measured(found, Ink.In(px, w, h)); }
+            var many = (double)s.PixelWidth * s.PixelHeight; var found = Find(s, many < 4.2e6 ? 1.5 : 1); var twice = times > 1 && many < 9e6; if (twice) found = Layout.Both(found, Find(s, many < 1.4e6 ? 3 : many < 4.2e6 ? 2 : 1.5));
+            if (many < 40e6) { var f = new FormatConvertedBitmap(s, PixelFormats.Bgra32, null, 0); int w = f.PixelWidth, h = f.PixelHeight; var px = new byte[w * 4 * h]; f.CopyPixels(px, w * 4, 0); if (twice) found = Layout.Both(found, Again(found, px, w, h)); found = Layout.Measured(found, Ink.In(px, w, h)); }
             return Layout.Text(found);
+        }
+
+        /// <summary>The engine gives up on what it finds unlikely, a code or a name like ERR_CONNECTION_REFUSED. Alone, with some room around, it often reads it, and almost always in pieces of a few letters.
+        /// So all that was missed goes on a sheet, one below the other, and is read again; what still says nothing goes there in pieces.</summary>
+        static List<Seen> Again(List<Seen> found, byte[] px, int wide, int high)
+        {
+            var good = new List<Seen>(); var tall = Ink.Tall(found); var missed = Ink.Missed(found, px, wide, high); var some = new Dictionary<Int32Rect, List<Seen>>(); var line = 0;
+            // Whole, then in pieces of seven letters, then of five.
+            foreach (var (step, size) in new[] { (1e6, 2.5), (tall * 5, 2), (tall * 3.5, 2.5) })
+            {
+                if (missed.Count == 0) break; var parts = missed.Select(r => Ink.Pieces(r, step, tall, px, wide)).ToList(); var said = Sheet(parts.SelectMany(p => p).ToList(), (int)tall + 6, size, px, wide); var at = 0; var rest = new List<Int32Rect>();
+                for (var n = 0; n < parts.Count; n++)
+                {
+                    var p = said.GetRange(at, parts[n].Count); at += p.Count; var r = missed[n]; var whole = step == 1e6;
+                    if (whole ? p[0].Sum(x => x.W) > r.Width * 0.8 : p.All(l => l.Count > 0)) good.AddRange(Ink.Joined(p, tall, line++)); else { rest.Add(r); if (whole) some[r] = Ink.Joined(p, tall, line++); }
+                }
+                missed = rest;
+            }
+            // Of what never came whole, only what was read at first: half a code is worse than none.
+            return good.Concat(missed.SelectMany(r => some[r])).ToList();
+        }
+
+        /// <summary>What these parts of a picture say, each of them alone.</summary>
+        static List<List<Seen>> Sheet(List<Int32Rect> parts, int room, double size, byte[] px, int wide)
+        {
+            int w = parts.Max(r => r.Width) + room * 2, h = parts.Sum(r => r.Height + room) + room; var sheet = new byte[w * 4 * h]; var tops = new List<int>(); var top = 0;
+            for (var n = 0; n < parts.Count; n++)
+            {
+                // The ground around it is the colour of its own corner.
+                var r = parts[n]; int from = (r.Y * wide + r.X) * 4, end = n == parts.Count - 1 ? h : top + r.Height + room; for (var i = top * w * 4; i < end * w * 4; i += 4) { sheet[i] = px[from]; sheet[i + 1] = px[from + 1]; sheet[i + 2] = px[from + 2]; sheet[i + 3] = 255; }
+                for (var y = 0; y < r.Height; y++) Array.Copy(px, from + y * wide * 4, sheet, ((top + room + y) * w + room) * 4, r.Width * 4); tops.Add(top + room); top = end;
+            }
+            var said = parts.Select(_ => new List<Seen>()).ToList();
+            foreach (var x in Find(BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, sheet, w * 4), size).OrderBy(x => x.X)) { var n = Math.Max(0, tops.FindLastIndex(t => t - room / 2 <= x.Mid)); said[n].Add(new Seen(x.Text, x.X + parts[n].X - room, x.Y + parts[n].Y - tops[n], x.W, x.H, x.Line)); }
+            return said;
         }
 
         /// <summary>The words at one size. A very tall picture is read in slices that overlap, so that no line is lost at a cut.</summary>
         static List<Seen> Find(BitmapSource s, double size)
         {
-            reader ??= OcrEngine.TryCreateFromUserProfileLanguages() ?? OcrEngine.TryCreateFromLanguage(OcrEngine.AvailableRecognizerLanguages.First());
+            reader ??= Asked() ?? OcrEngine.TryCreateFromUserProfileLanguages() ?? OcrEngine.TryCreateFromLanguage(OcrEngine.AvailableRecognizerLanguages.First());
             var k = Math.Min(size, (OcrEngine.MaxImageDimension - 8.0) / s.PixelWidth); const int Slice = 3000, Lap = 160;
             var found = new List<Seen>(); var line = 0; int high = s.PixelHeight, step = k * high <= Slice * 1.5 ? high : (int)(Slice / k), lap = (int)(Lap / k);
             for (var top = 0; top < high; top += step)
@@ -153,6 +196,15 @@ static class Scribe
                 using var soft = Flat(part); foreach (var l in Wait(reader.RecognizeAsync(soft)).Lines) { foreach (var w in l.Words) { var r = w.BoundingRect; var y = r.Y / k + from; if (y + r.Height / k / 2 is var mid && mid >= top && mid < top + step) found.Add(new Seen(w.Text, r.X / k, y, r.Width / k, r.Height / k, line)); } line++; }
             }
             return found;
+        }
+
+        /// <summary>The language a test wants to read in. In the program there is none, and Windows says which.</summary>
+        static OcrEngine Asked()
+        {
+#if TEST
+            if (Environment.GetEnvironmentVariable(Tongue) is { Length: > 0 } one) return OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language(one));
+#endif
+            return null;
         }
 
         /// <summary>Its pixels as the engine wants them, on a plain ground where they let it through.</summary>

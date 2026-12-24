@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pouch for Windows 11</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Your clipboard holds one screenshot. Pouch holds the rest. A small pocket in the Windows 11 taskbar, free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://crn-theo.github.io/pouch-for-windows/">
+<meta property="og:title" content="Pouch for Windows 11">
+<meta property="og:description" content="Your clipboard holds one screenshot. Pouch holds the rest.">
+<meta property="og:image" content="https://crn-theo.github.io/pouch-for-windows/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A wall of the latest screenshots and files above the Windows 11 taskbar">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="pouch.png">
+<style>
+@font-face{font-family:Inter;src:url(Inter-Medium.ttf);font-weight:500;font-display:swap}
+:root{color-scheme:light dark;--from:light-dark(#dbe8f5,#10161d);--mid:light-dark(#e7e8ea,#14161a);--to:light-dark(#f0e8e3,#1c1817);--ink:light-dark(#0b0b0c,#f4f4f5);--on:light-dark(#fff,#0b0b0c);--soft:light-dark(#5d5d64,#a5a5ad);--quiet:light-dark(#0b0b0c12,#f4f4f51f)}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:clamp(14px,2.4svh,26px);padding:clamp(14px,2.4svh,24px) max(16px,3vw) clamp(18px,3svh,32px);background:linear-gradient(115deg,var(--from),var(--mid) 55%,var(--to)) fixed;color:var(--ink);font:500 16px/1.5 Inter,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+header,.film{width:min(100%,(100svh - 212px)*16/9)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.name{display:flex;align-items:center;gap:10px;font-size:22px;letter-spacing:-.02em;color:inherit;text-decoration:none}
+.name img{display:block;width:30px;height:36px}
+nav{display:flex;gap:8px}
+nav a{padding:9px 17px;border-radius:99px;color:var(--ink);background:var(--quiet);text-decoration:none;font-size:15px;line-height:1.4;white-space:nowrap;transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+nav a:first-child{color:var(--on);background:var(--ink)}
+nav a:active{transform:scale(.97)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.film{position:relative;align-self:center;aspect-ratio:16/9;border-radius:clamp(10px,1.6vw,22px);overflow:hidden;background:#e7e8ea;box-shadow:0 1px 2px rgb(20 30 50/.12),0 24px 60px -18px rgb(20 30 50/.38)}
+video{display:block;width:100%;height:100%;object-fit:contain}
+button{position:absolute;inset:0;margin:auto;width:clamp(56px,8vw,96px);height:clamp(56px,8vw,96px);padding:0;border:0;border-radius:50%;background:#0b0b0c;color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 10px 30px -8px rgb(0 0 0/.45);transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+button:hover{transform:scale(1.06)}button:active{transform:scale(.96)}button[hidden]{display:none}
+button svg{width:38%;height:38%;margin-left:7%}
+footer{text-align:center}
+h1{font-size:clamp(20px,2.5vw,30px);font-weight:500;line-height:1.2;letter-spacing:-.025em;text-wrap:balance}
+footer p{margin-top:6px;color:var(--soft);font-size:15px;text-wrap:balance}
+@media(max-width:480px){nav a:last-child{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <a class="name" href="https://github.com/crn-theo/pouch-for-windows"><picture><source media="(prefers-color-scheme: dark)" srcset="pocket-dark.webp"><img src="pocket.webp" width="30" height="36" alt=""></picture>Pouch</a>
+  <nav><a href="https://github.com/crn-theo/pouch-for-windows/releases/latest/download/Pouch.exe">Download for Windows 11</a><a href="https://github.com/crn-theo/pouch-for-windows">Code</a></nav>
+</header>
+<main class="film">
+  <video poster="poster.jpg" preload="metadata" playsinline aria-label="The film of Pouch: a screenshot is taken, waits in the pocket of the taskbar, and goes where it is needed. The files of the whole week are still there.">
+    <source src="film-720.mp4" type="video/mp4" media="(max-width: 700px)">
+    <source src="film.mp4" type="video/mp4">
+  </video>
+  <button type="button" aria-label="Play the film"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 2.9c0-1.2 1.3-1.9 2.3-1.3l14 9.1c.9.6.9 2 0 2.6l-14 9.1c-1 .6-2.3-.1-2.3-1.3z"/></svg></button>
+</main>
+<footer>
+  <h1>Your latest screenshots and downloads, in the Windows 11 taskbar</h1>
+  <p>Under 1 MB. No account. Fully offline. Free and open source.</p>
+</footer>
+<script>
+{
+  const film = document.querySelector('video'), play = document.querySelector('button');
+  play.addEventListener('click', async () => { play.hidden = film.controls = true; try { await film.play(); film.focus(); } catch { film.controls = play.hidden = false; } });
+  // Back to the cover once it is over.
+  film.addEventListener('ended', () => { if (document.fullscreenElement) return; film.controls = play.hidden = false; film.load(); });
+}
+</script>
+</body>
+</html>

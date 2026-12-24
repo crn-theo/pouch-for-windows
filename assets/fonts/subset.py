@@ -3,7 +3,7 @@
     python subset.py <folder with Inter-Regular.ttf and Inter-Medium.ttf>
 
 Only the letters that file names and the few words of Pouch need are kept: Latin, Greek and Cyrillic, with their signs. Every glyph keeps its number, and the
-ones left out are empty: so the table that sets the distance between two letters stays as its authors made it. The choices of style (GSUB) are left out.
+ones left out are empty: so the tables that set the distance between two letters stay as their authors made them, but for the pairs with a letter that is not there. The choices of style (GSUB) are left out.
 """
 import struct, sys, os
 
@@ -51,6 +51,26 @@ def make_cmap(chars):
     body = struct.pack('>HHHH', 2 * n, 2 * p, p.bit_length() - 1, 2 * (n - p)) + pack('H', [r[1] for r in runs]) + b'\0\0' + pack('H', [r[0] for r in runs]) + pack('H', [r[2] & 0xFFFF for r in runs]) + pack('H', [0] * n)
     return struct.pack('>HH', 0, 2) + struct.pack('>HHI', 0, 3, 20) + struct.pack('>HHI', 3, 1, 20) + struct.pack('>HHH', 4, 6 + len(body), 0) + body
 
+def covered(g, o):
+    """The glyphs of a coverage table, in order."""
+    n = u16(g, o + 2); return [u16(g, o + 4 + 2 * i) for i in range(n)] if u16(g, o) == 1 else [x for i in range(n) for x in range(u16(g, o + 4 + 6 * i), u16(g, o + 6 + 6 * i) + 1)]
+
+def fewer_pairs(g, keep):
+    """The last table of GPOS lists distances pair by pair. The pairs with a glyph that was left out go, the others stay as they are."""
+    ends = []
+    for i in range(u16(g, u16(g, 8))):
+        look = u16(g, 8) + u16(g, u16(g, 8) + 2 + 2 * i)
+        for k in range(u16(g, look + 4)): at = look + u16(g, look + 6 + 2 * k); kind = u16(g, look); ends.append((at + u32(g, at + 4), u16(g, at + 2)) if kind == 9 else (at, kind))
+    o, kind = max(ends); assert kind == 2 and u16(g, o) == 1 and u16(g, o + 6) == 0
+    size = 2 + 2 * bin(u16(g, o + 4)).count('1'); sets = []
+    for first, k in zip(covered(g, o + u16(g, o + 2)), range(u16(g, o + 8))):
+        a = o + u16(g, o + 10 + 2 * k); pairs = [g[a + 2 + size * i:a + 2 + size * (i + 1)] for i in range(u16(g, a))]; pairs = [x for x in pairs if u16(x, 0) in keep]
+        if first in keep and pairs: sets.append((first, struct.pack('>H', len(pairs)) + b''.join(pairs)))
+    head = 10 + 2 * len(sets); cover = struct.pack('>HH%dH' % len(sets), 1, len(sets), *[f for f, _ in sets]); body, where = cover, {}
+    for _, one in sets:
+        if one not in where: where[one] = head + len(body); body += one
+    return g[:o] + struct.pack('>HHHHH', 1, head, u16(g, o + 4), 0, len(sets)) + struct.pack('>%dH' % len(sets), *[where[one] for _, one in sets]) + body
+
 def total(b): b += b'\0' * (-len(b) % 4); return sum(struct.unpack('>%dI' % (len(b) // 4), b)) & 0xFFFFFFFF
 
 def subset(data):
@@ -67,7 +87,7 @@ def subset(data):
     t['glyf'] = glyf; t['loca'] = struct.pack('>%dH' % len(loca), *[x // 2 for x in loca]); t['cmap'] = make_cmap(chars)
     t['post'] = struct.pack('>I', 0x30000) + t['post'][4:32]; head = bytearray(t['head']); struct.pack_into('>I', head, 8, 0); struct.pack_into('>H', head, 50, 0); t['head'] = bytes(head)
     os2 = bytearray(t['OS/2']); struct.pack_into('>HH', os2, 64, min(chars), max(chars)); t['OS/2'] = bytes(os2)
-    names = [n for n in KEEP if n in t]; p = 1
+    t['GPOS'] = fewer_pairs(t['GPOS'], keep); names = [n for n in KEEP if n in t]; p = 1
     while p * 2 <= len(names): p *= 2
     out = struct.pack('>IHHHH', 0x10000, len(names), 16 * p, p.bit_length() - 1, 16 * (len(names) - p)); where = 12 + 16 * len(names); body = b''
     for n in names: b = t[n]; out += struct.pack('>4sIII', n.encode(), total(b), where + len(body), len(b)); body += b + b'\0' * (-len(b) % 4)

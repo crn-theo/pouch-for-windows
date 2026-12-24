@@ -11,7 +11,7 @@
 
 A small pocket in the Windows 11 taskbar, with your latest screenshots and downloads.
 
-<a href="https://github.com/crn-theo/pouch-for-windows/releases/latest/download/Pouch.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/download-dark.webp"><img src="assets/readme/download.webp" height="46" alt="Download for Windows 11"></picture></a>&nbsp;&nbsp;<a href="assets/pouch-small.mp4"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/film-dark.webp"><img src="assets/readme/film.webp" height="46" alt="Watch the film"></picture></a>
+<a href="https://github.com/crn-theo/pouch-for-windows/releases/latest/download/Pouch.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/download-dark.webp"><img src="assets/readme/download.webp" height="46" alt="Download for Windows 11"></picture></a>&nbsp;&nbsp;<a href="https://crn-theo.github.io/pouch-for-windows/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/film-dark.webp"><img src="assets/readme/film.webp" height="46" alt="Watch the film"></picture></a>
 
 <sub>Under 1 MB &nbsp;·&nbsp; no account &nbsp;·&nbsp; fully offline &nbsp;·&nbsp; free and open source</sub>
 
@@ -106,7 +106,7 @@ gh attestation verify Pouch.exe --repo crn-theo/pouch-for-windows
 
 ## Gestures
 
-| | |
+| Gesture | What happens |
 |---|---|
 | Rest on the pocket | the latest file comes out as a card |
 | Click it, or `Win+Alt+V` | open the panel |
@@ -147,7 +147,7 @@ No administrator rights, no service, no driver. This is all of it:
 <summary><b>Known limits</b></summary>
 <br>
 
-- Windows 11 only. In English only, though it finds words in the languages your Windows can read.
+- Windows 11 only. Its own words are in English. It reads pictures in one language, the first of your Windows languages that it knows.
 - Text read from a picture can hold a mistake, above all in very small print. Check a code before you rely on it.
 - Pasting gives a path in stand-alone terminals (`Ctrl+V` in Windows Terminal, `Shift+Insert` in Git Bash) and where an app asks for a file. In the terminal of VS Code it works as usual. In a WSL tab, use **Copy WSL path** in the menu.
 - The pocket and the panel are visible when you share your whole screen. **Show in the taskbar** in Settings, More, hides the pocket.

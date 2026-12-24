@@ -2,9 +2,10 @@
 Pouch.exe
 tmp/
 
-# The small film is for the README, the large one belongs to the release page
+# The film belongs to its web page, and nowhere else
 *.mp4
-!assets/pouch-small.mp4
+!site/film.mp4
+!site/film-720.mp4
 
 # What must never be published
 .env

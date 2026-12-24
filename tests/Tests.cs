@@ -37,6 +37,7 @@ static class Tests
         if (args.Length > 1 && args[0] == "smooth") return Live.Launch("smooth-inside", args[1]);
         if (args.Length > 1 && args[0] == "smooth-inside") return Smooth.Run(args[1]);
         if (args.Length > 1 && args[0] == "cost") return Live.Launch("cost-inside", args[1]); if (args.Length > 1 && args[0] == "cost-inside") return Cost.Run(args[1]);
+        if (args.Length > 0 && args[0] == "letters") { Console.OutputEncoding = System.Text.Encoding.UTF8; return Letters.Run(args.ElementAtOrDefault(1), args.ElementAtOrDefault(2)); }
         if (args.Length > 1 && args[0] == "reading") return Reading.Run(args[1]);
         if (args.Length > 1 && args[0] is "live-inside" or "clip" or "enter") { var t = new Thread(() => { try { if (args[0] == "clip") RealClip.Run(args[1]); else if (args[0] == "enter") RealEnter.Run(args[1]); else Live.Run(args[1]); } catch (Exception e) { Check(false, e.ToString()); } }); t.SetApartmentState(ApartmentState.MTA); t.Start(); t.Join(); Console.WriteLine($"live: {passed} checks passed, {failed} failed"); return failed == 0 ? 0 : 1; }
         Console.OutputEncoding = System.Text.Encoding.UTF8; if (args.Length > 1 && args[0] == "bricks") return Bricks.Run(args[1]);

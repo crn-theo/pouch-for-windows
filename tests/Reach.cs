@@ -11,7 +11,10 @@ namespace Pouch;
 static class ReachTests
 {
     /// <summary>What this computer lacks for a test, a Windows without any language to read pictures in for example. Null when it can run.</summary>
-    public static string Lacks(string test) => test is "TestScribe" or "TestScribeHalfway" or "TestScribeKeepsWords" && Windows.Media.Ocr.OcrEngine.AvailableRecognizerLanguages.Count == 0 ? "this Windows cannot read text in pictures" : null;
+    public static string Lacks(string test) => !test.StartsWith("TestScribe") || test == "TestScribeFollows" ? null
+        : Windows.Media.Ocr.OcrEngine.AvailableRecognizerLanguages.Count == 0 ? "this Windows cannot read text in pictures"
+        : test == "TestScribeReadsEnglish" && WordTests.Reads("en") == null ? "this Windows does not read English"
+        : test == "TestScribeReadsAccents" && WordTests.Reads(WordTests.Accents) == null ? "no language of this Windows knows accents" : null;
 
     static FormattedText Say(string t, FontFamily f, FontWeight w, double size = 13) => new(t, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(f, FontStyles.Normal, w, FontStretches.Normal), size, Brushes.Black, 1);
 
