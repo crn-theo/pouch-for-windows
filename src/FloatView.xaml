@@ -1,0 +1,30 @@
+<Canvas xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="clr-namespace:Pouch;assembly=Pouch"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale">
+  <Canvas.Resources><Style TargetType="TextBlock" BasedOn="{StaticResource Base}"/></Canvas.Resources>
+  <!-- A screenshot is nothing but its picture. Under the pointer a mat grows around it and carries the actions: the picture itself never moves. -->
+  <Grid x:Name="Card">
+    <Grid.RenderTransform><TransformGroup><ScaleTransform/><RotateTransform/><TranslateTransform/></TransformGroup></Grid.RenderTransform>
+    <Grid x:Name="Mat" Opacity="0" IsHitTestVisible="False">
+      <p:Shade Radius="28" Lift="card"/>
+      <p:Plate Radius="28" Fill="{DynamicResource Ground}" Rim="{DynamicResource Rim}"/>
+      <Grid x:Name="Band" Height="32" VerticalAlignment="Bottom" Margin="8,0,8,8">
+        <StackPanel x:Name="Acts" Orientation="Horizontal" HorizontalAlignment="Left">
+          <Button x:Name="Path" Style="{StaticResource Inky}" Content="Copy path" Focusable="False" Margin="0,0,6,0"/>
+          <Button x:Name="Copy" Style="{StaticResource Soft}" Content="Copy" Focusable="False"/>
+        </StackPanel>
+        <StackPanel x:Name="Ends" Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="Spot" Style="{StaticResource Disc}" Focusable="False" ToolTip="Mark a spot" AutomationProperties.Name="Mark a spot"><p:Icon Kind="spot"/></Button>
+          <ToggleButton x:Name="Pin" Style="{StaticResource Switch}" Width="32" Padding="0" Focusable="False" ToolTip="Keep on screen" AutomationProperties.Name="Keep on screen"><p:Icon Kind="pin"/></ToggleButton>
+          <Button x:Name="Close" Style="{StaticResource Disc}" Focusable="False" ToolTip="Close" AutomationProperties.Name="Close"><p:Icon Kind="close"/></Button>
+        </StackPanel>
+        <Grid x:Name="Done" Visibility="Collapsed" Margin="0,0,6,0">
+          <Grid x:Name="Mark" Width="32" HorizontalAlignment="Left" RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform><Ellipse Fill="{DynamicResource Ink}"/><p:Icon Kind="tick" TextElement.Foreground="{DynamicResource OnInk}"/></Grid>
+          <StackPanel Margin="42,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="Said" FontWeight="Medium"/><TextBlock x:Name="SaidPath" Style="{StaticResource Small}" Margin="0,1,0,0"/></StackPanel>
+        </Grid>
+      </Grid>
+    </Grid>
+    <p:Shade x:Name="Glow" Radius="20" Lift="card"/>
+    <Grid x:Name="Front"/>
+    <Grid x:Name="Count" HorizontalAlignment="Center" VerticalAlignment="Bottom" Height="24" Margin="0,0,0,14" Visibility="Collapsed"><p:Shade Radius="12" Lift="capsule"/><Button x:Name="One" Style="{StaticResource Soft}" Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Ground}" Height="24" FontSize="12" Padding="10,0" Focusable="False" ToolTip="Only the last one"/></Grid>
+  </Grid>
+</Canvas>

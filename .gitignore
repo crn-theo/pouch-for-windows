@@ -1,0 +1,23 @@
+# What the build makes
+Pouch.exe
+tmp/
+
+# The small film is for the README, the large one belongs to the release page
+*.mp4
+!assets/pouch-small.mp4
+
+# What must never be published
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+*.pem
+
+# What Windows and the editors leave behind
+Thumbs.db
+desktop.ini
+.vs/
+.vscode/
+.idea/
+*.user

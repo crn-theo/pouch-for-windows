@@ -1,0 +1,80 @@
+name: build
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          $said = ./build.ps1
+          $said
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory release | Out-Null
+          Copy-Item Pouch.exe release
+          ./.github/notes.ps1 -Exe Pouch.exe -Built $said[-1] -Tag $env:TAG | Set-Content release/notes.md
+        env:
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+
+      - name: Build again in another folder, for the same bytes
+        run: |
+          $other = Join-Path $env:RUNNER_TEMP 'another folder'
+          git worktree add $other HEAD
+          & "$other/build.ps1"
+          if ((Get-FileHash Pouch.exe).Hash -ne (Get-FileHash "$other/Pouch.exe").Hash) { throw 'The two files differ.' }
+
+      # The tests of gestures and of the taskbar need a desktop with nobody else on it: CONTRIBUTING.md tells how to run them at home.
+      - name: Unit tests
+        run: ./build.ps1 -Test
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Pouch
+          path: release/
+          if-no-files-found: error
+
+  # Only a tag comes here, and only this job may write: it makes a draft, which somebody tries and publishes by hand.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Pouch
+
+      # Signed by GitHub: this file was made here, from these sources. Anybody can check it with: gh attestation verify Pouch.exe --repo crn-theo/pouch-for-windows
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: Pouch.exe
+
+      - name: Draft of the release
+        shell: pwsh
+        run: |
+          "$((Get-FileHash Pouch.exe).Hash.ToLowerInvariant())  Pouch.exe" | Set-Content Pouch.exe.sha256
+          gh release create $env:TAG Pouch.exe Pouch.exe.sha256 --repo $env:REPO --verify-tag --draft --title "Pouch $($env:TAG.Substring(1))" --notes-file notes.md
+          if ($LASTEXITCODE) { exit 1 }
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}

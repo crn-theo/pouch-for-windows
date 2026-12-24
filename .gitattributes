@@ -1,0 +1,7 @@
+# Line endings are the same for everybody, whatever git is told on their computer.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.ttf binary
+*.mp4 binary

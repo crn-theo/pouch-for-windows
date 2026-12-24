@@ -1,0 +1,29 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="clr-namespace:Pouch;assembly=Pouch"
+      UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" HorizontalAlignment="Left" VerticalAlignment="Top">
+  <Grid.Resources><Style TargetType="TextBlock" BasedOn="{StaticResource Base}"/></Grid.Resources>
+  <!-- The card, grown: the same mat around the picture, the same band under it. -->
+  <Grid x:Name="Mat">
+    <p:Shade Radius="28" Lift="panel"/>
+    <p:Plate Radius="28" Fill="{DynamicResource Ground}" Rim="{DynamicResource Rim}"/>
+    <Grid Height="32" VerticalAlignment="Bottom" Margin="8,0,8,8">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <TextBlock x:Name="Hint" Text="Drag a box around what matters" Foreground="{DynamicResource Muted}" Margin="10,0,12,0"/>
+      <Grid x:Name="Done" Visibility="Collapsed" Margin="0,0,12,0">
+        <Grid x:Name="Tick" Width="32" HorizontalAlignment="Left" RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform><Ellipse Fill="{DynamicResource Ink}"/><p:Icon Kind="tick" TextElement.Foreground="{DynamicResource OnInk}"/></Grid>
+        <StackPanel x:Name="Words" Margin="42,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="Said" FontWeight="Medium"/><TextBlock x:Name="SaidPath" Style="{StaticResource Small}" Margin="0,1,0,0"/></StackPanel>
+      </Grid>
+      <StackPanel Grid.Column="1" Orientation="Horizontal">
+        <Button x:Name="Undo" Style="{StaticResource Disc}" Visibility="Collapsed" Focusable="False" Margin="0,0,6,0" ToolTip="Take the last box back" AutomationProperties.Name="Take the last box back"><p:Icon Kind="undo"/></Button>
+        <Button x:Name="Path" Style="{StaticResource Inky}" Content="Copy path" Focusable="False" Margin="0,0,4,0"/>
+        <Button x:Name="Close" Style="{StaticResource Disc}" Focusable="False" ToolTip="Close" AutomationProperties.Name="Close"><p:Icon Kind="close"/></Button>
+      </StackPanel>
+    </Grid>
+  </Grid>
+  <!-- The hand may begin a little beside the picture, to take its very edge. -->
+  <Grid x:Name="Field" VerticalAlignment="Top" Background="Transparent" Cursor="Cross">
+    <Grid x:Name="Front" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">
+      <p:Plate Radius="19" Margin="1" Fill="{DynamicResource Paper}"/>
+      <p:Plate x:Name="Shot" Radius="20" Rim="{DynamicResource PictureEdge}"/>
+    </Grid>
+  </Grid>
+</Grid>

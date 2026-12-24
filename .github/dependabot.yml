@@ -1,0 +1,10 @@
+# Pouch depends on nothing but Windows. Only the tools that build it here need to follow.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

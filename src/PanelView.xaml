@@ -1,0 +1,92 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="clr-namespace:Pouch;assembly=Pouch"
+      Width="420" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale">
+  <Grid.Resources>
+    <Style TargetType="TextBlock" BasedOn="{StaticResource Base}"/>
+    <!-- Two small pieces of paper lying on whatever is there, the same in both themes. -->
+    <Style x:Key="Pill" TargetType="Button">
+      <Setter Property="FontFamily" Value="{StaticResource Face}"/><Setter Property="FontWeight" Value="Medium"/><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource OnSlip}"/><Setter Property="Height" Value="32"/><Setter Property="Padding" Value="14,0"/><Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform x:Name="Z"/></Grid.RenderTransform><p:Shade x:Name="S" Radius="14" Lift="capsule" Margin="2"/><p:Plate x:Name="B" Radius="99" Fill="{DynamicResource Slip}" Rim="{DynamicResource SlipRim}" Margin="2"/><p:Plate x:Name="H" Radius="99" Fill="#14000000" Margin="2" Opacity="0"/><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/></Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="H" Property="Opacity" Value="1"/></Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Z" Storyboard.TargetProperty="ScaleX" To="0.92" Duration="0:0:0.06"/><DoubleAnimation Storyboard.TargetName="Z" Storyboard.TargetProperty="ScaleY" To="0.92" Duration="0:0:0.06"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Z" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.16"/><DoubleAnimation Storyboard.TargetName="Z" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.16"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <!-- Copied: it turns to ink. -->
+          <Trigger Property="Tag" Value="done"><Setter TargetName="B" Property="Fill" Value="{DynamicResource SlipDone}"/><Setter TargetName="B" Property="Rim" Value="{DynamicResource SlipDoneRim}"/><Setter TargetName="H" Property="Opacity" Value="0"/><Setter Property="Foreground" Value="{DynamicResource Slip}"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- An empty ring: press it to pick several. The number it leaves is drawn by the picture. -->
+    <Style x:Key="PickRing" TargetType="Button">
+      <Setter Property="Width" Value="36"/><Setter Property="Height" Value="36"/><Setter Property="Focusable" Value="False"/><Setter Property="ToolTip" Value="Select"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid x:Name="All" Background="Transparent">
+          <!-- A white ring between two soft dark edges: one of the three is seen on any picture, white ones included, and what is inside shows through. -->
+          <Ellipse x:Name="S" Width="28" Height="28"><Ellipse.Fill><RadialGradientBrush><GradientStop Color="#08000000" Offset="0.4"/><GradientStop Color="#38000000" Offset="0.65"/><GradientStop Color="#66000000" Offset="0.79"/><GradientStop Color="#26000000" Offset="0.87"/><GradientStop Color="#00000000" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
+          <Ellipse x:Name="I" Width="22" Height="22" Fill="Transparent" Stroke="White" StrokeThickness="2"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="Tag" Value="cover"><Setter TargetName="S" Property="Opacity" Value="0"/><Setter TargetName="I" Property="Stroke" Value="{DynamicResource Muted}"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="I" Property="Fill" Value="{DynamicResource Ink}"/><Setter TargetName="I" Property="Stroke" Value="{DynamicResource OnInk}"/></Trigger>
+          <Trigger Property="Tag" Value="picked"><Setter TargetName="All" Property="Opacity" Value="0"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Grid.Resources>
+
+  <p:Shade Radius="30" Lift="panel" Hollow="True"/>
+  <p:Plate x:Name="Body" Radius="30" Fill="{DynamicResource Ground}" Rim="{DynamicResource Rim}">
+    <Grid>
+      <Grid x:Name="Main">
+        <Grid x:Name="Host" Background="Transparent">
+          <Canvas x:Name="Over" Panel.ZIndex="1">
+            <Button x:Name="Path" Style="{StaticResource Pill}" Content="Copy path" RenderTransformOrigin="0.5,0.5"><Button.RenderTransform><ScaleTransform/></Button.RenderTransform></Button>
+            <Button x:Name="Pick" Style="{StaticResource PickRing}" AutomationProperties.Name="Select" Visibility="Collapsed"/>
+          </Canvas>
+        </Grid>
+        <p:Veil x:Name="FadeTop" Height="36" VerticalAlignment="Top" Opacity="0"><p:Veil.Fill><LinearGradientBrush EndPoint="0,1"><GradientStop Color="{DynamicResource GroundColor}" Offset="0.25"/><GradientStop Color="{DynamicResource GroundClear}" Offset="1"/></LinearGradientBrush></p:Veil.Fill></p:Veil>
+        <p:Veil x:Name="FadeEnd" Height="88" VerticalAlignment="Bottom" Opacity="0"><p:Veil.Fill><LinearGradientBrush EndPoint="0,1"><GradientStop Color="{DynamicResource GroundClear}"/><GradientStop Color="{DynamicResource GroundColor}" Offset="0.42"/></LinearGradientBrush></p:Veil.Fill></p:Veil>
+        <StackPanel x:Name="Empty" VerticalAlignment="Center" Margin="40,0,40,56" Visibility="Collapsed">
+          <p:Icon Kind="pouch" Size="30" HorizontalAlignment="Center" TextElement.Foreground="{DynamicResource Ink}"/>
+          <TextBlock x:Name="EmptyTitle" FontSize="16" FontWeight="Medium" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+          <TextBlock x:Name="EmptyText" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+        </StackPanel>
+
+        <!-- The only control. It speaks for whatever is going on. -->
+        <Grid x:Name="Bar" Height="40" Margin="10" VerticalAlignment="Bottom">
+          <p:Shade Radius="20" Lift="capsule" Hollow="True"/>
+          <p:Plate Radius="20" Fill="{DynamicResource Paper}" Rim="{DynamicResource Rim}"/>
+          <Grid x:Name="Find" Margin="18,0,4,0">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock x:Name="Hint" Text="Type to search" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+            <TextBox x:Name="Query" Background="Transparent" BorderThickness="0" FontFamily="{StaticResource Face}" FontWeight="Medium" FontSize="15" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" SelectionBrush="{DynamicResource Ink}" VerticalContentAlignment="Center" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Search">
+              <TextBox.Template><ControlTemplate TargetType="TextBox"><ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="-3,0,0,0"/></ControlTemplate></TextBox.Template>
+            </TextBox>
+            <TextBlock x:Name="Found" Foreground="{DynamicResource Muted}" HorizontalAlignment="Left" IsHitTestVisible="False" Visibility="Collapsed"/>
+            <StackPanel x:Name="Told" Grid.ColumnSpan="2" Margin="0,0,44,0" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0"><TextBlock x:Name="ToldName" FontWeight="Medium"/><TextBlock x:Name="ToldInfo" Style="{StaticResource Small}" Margin="0,1,0,0"/></StackPanel>
+            <StackPanel x:Name="Right" Grid.Column="1" Orientation="Horizontal">
+              <TextBlock x:Name="EnterHint" Text="Enter to paste" Foreground="{DynamicResource Muted}" Margin="8,0,8,0" Visibility="Collapsed"/>
+              <Button x:Name="Folder" Style="{StaticResource Soft}" Height="30" Content="Open the folder" Focusable="False" Visibility="Collapsed"/>
+              <Button x:Name="Resume" Style="{StaticResource Soft}" Height="30" Content="Resume" Focusable="False" Margin="0,0,4,0" Visibility="Collapsed"/>
+              <StackPanel x:Name="Filters" Orientation="Horizontal">
+                <ToggleButton x:Name="Shots" Style="{StaticResource Switch}" Content="Screenshots" Focusable="False"/>
+                <ToggleButton x:Name="Docs" Style="{StaticResource Switch}" Content="Files" Focusable="False"/>
+              </StackPanel>
+              <Button x:Name="Tune" Style="{StaticResource Disc}" Focusable="False" ToolTip="Settings" AutomationProperties.Name="Settings"><p:Icon Kind="tune"/></Button>
+              <Button x:Name="Reset" Style="{StaticResource Disc}" Focusable="False" AutomationProperties.Name="Clear the search" Visibility="Collapsed"><p:Icon Kind="close"/></Button>
+            </StackPanel>
+          </Grid>
+          <Grid x:Name="Many" Margin="4,0" Visibility="Collapsed">
+            <Button x:Name="NoneMany" Style="{StaticResource Disc}" HorizontalAlignment="Left" Focusable="False" AutomationProperties.Name="Clear the selection"><p:Icon Kind="close"/></Button>
+            <StackPanel Margin="40,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="ManyCount" FontWeight="Medium"/><TextBlock x:Name="ManyHint" Style="{StaticResource Small}" Margin="0,1,0,0"/></StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="CopyMany" Style="{StaticResource Soft}" Content="Copy" Focusable="False" Margin="0,0,6,0"/><Button x:Name="PathMany" Style="{StaticResource Inky}" Focusable="False"/></StackPanel>
+          </Grid>
+          <Grid x:Name="Notice" Margin="18,0,4,0" Visibility="Collapsed"><TextBlock x:Name="NoticeText" FontWeight="Medium" Margin="0,0,90,0"/><Button x:Name="NoticeDo" Style="{StaticResource Soft}" HorizontalAlignment="Right" Focusable="False"/></Grid>
+        </Grid>
+        <p:Plate x:Name="Drop" Radius="24" Margin="6" Fill="{DynamicResource Ground}" Rim="{DynamicResource Ink}" RimSize="2" Visibility="Collapsed" IsHitTestVisible="False"><TextBlock Text="Drop to keep it here" FontWeight="Medium" FontSize="16" HorizontalAlignment="Center"/></p:Plate>
+      </Grid>
+    </Grid>
+  </p:Plate>
+</Grid>

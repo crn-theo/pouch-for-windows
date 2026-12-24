@@ -1,0 +1,40 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="clr-namespace:Pouch;assembly=Pouch">
+  <Grid.Resources>
+    <Style TargetType="TextBlock" BasedOn="{StaticResource Base}"/>
+    <Style x:Key="TileRing"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle RadiusX="26" RadiusY="26" Margin="-4" Stroke="{DynamicResource Ink}" StrokeThickness="2"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="RoundRing"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle RadiusX="28" RadiusY="28" Margin="-4" Stroke="{DynamicResource Ink}" StrokeThickness="2"/></ControlTemplate></Setter.Value></Setter></Style>
+    <!-- A white tile that sinks a little under the finger. -->
+    <Style x:Key="Tile" TargetType="ButtonBase">
+      <Setter Property="Width" Value="156"/><Setter Property="Height" Value="128"/><Setter Property="Margin" Value="8,0"/><Setter Property="FocusVisualStyle" Value="{StaticResource TileRing}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ButtonBase">
+        <Grid RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform x:Name="S"/></Grid.RenderTransform>
+          <p:Shade Radius="22" Lift="capsule"/><p:Plate Radius="22" Fill="{DynamicResource Paper}" Rim="{DynamicResource Rim}"/><ContentPresenter/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsPressed" Value="True">
+            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="S" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.07"/><DoubleAnimation Storyboard.TargetName="S" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.07"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="S" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.16"/><DoubleAnimation Storyboard.TargetName="S" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.16"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- Catches the mouse and the keyboard over something that is drawn elsewhere. -->
+    <Style x:Key="Over" TargetType="ButtonBase"><Setter Property="FocusVisualStyle"><Setter.Value><Style><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle RadiusX="16" RadiusY="16" Margin="-4" Stroke="{DynamicResource Slip}" StrokeThickness="2"/></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ButtonBase"><Border Background="Transparent"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Dot" TargetType="ButtonBase">
+      <Setter Property="Width" Value="22"/><Setter Property="Height" Value="28"/><Setter Property="FocusVisualStyle" Value="{StaticResource Ring}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ButtonBase"><Grid Background="Transparent"><Ellipse x:Name="E" Width="7" Height="7" Fill="{DynamicResource Track}"/></Grid>
+        <ControlTemplate.Triggers><Trigger Property="ToggleButton.IsChecked" Value="True"><Setter TargetName="E" Property="Fill" Value="{DynamicResource Ink}"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="E" Property="Fill" Value="{DynamicResource Ink}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Grid.Resources>
+  <p:Backdrop/>
+  <Grid x:Name="Block" Width="980" HorizontalAlignment="Center" VerticalAlignment="Top">
+    <Grid x:Name="Steps"/>
+    <Grid x:Name="Figure" Width="640" Height="340" HorizontalAlignment="Center" VerticalAlignment="Top"/>
+    <StackPanel VerticalAlignment="Bottom">
+      <Button x:Name="Go" Style="{StaticResource Inky}" FocusVisualStyle="{StaticResource RoundRing}" Height="48" MinWidth="176" FontSize="16" HorizontalAlignment="Center"/>
+      <StackPanel x:Name="Dots" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+    </StackPanel>
+  </Grid>
+  <Button x:Name="Back" Style="{StaticResource Disc}" Width="40" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24" AutomationProperties.Name="Back" Visibility="Hidden"><p:Icon Kind="back" Size="20"/></Button>
+  <Button x:Name="Later" Style="{StaticResource Word}" Height="40" Padding="16,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="24" Content="Not now" Foreground="{DynamicResource Muted}"/>
+</Grid>

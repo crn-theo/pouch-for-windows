@@ -1,0 +1,26 @@
+name: Something does not work
+description: Three questions, and we can look into it.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened instead of what you expected?
+      description: Mind what a screenshot shows before you attach it.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version of Pouch, and which Windows?
+      description: Pouch shows its version at the bottom of its Settings. For Windows, press Win+R and type winver.
+      placeholder: Pouch 1.0.0, Windows 11 25H2
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: What does the log say?
+      description: The file %LOCALAPPDATA%\Pouch\log.txt, if there is one. It holds no file names, but read it before you paste it.
+      render: text
+    validations:
+      required: false
