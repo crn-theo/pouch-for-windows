@@ -34,6 +34,7 @@ static class More
     {
         double M(string s) => s.Length * 10; Tests.Same(Names.Fit("short.pdf", M, 200), "short.pdf", "short name untouched");
         var f = Names.Fit("invoice-of-december-final-version-signed.pdf", M, 200); Tests.Check(f.EndsWith(".pdf") && f.StartsWith("invoice") && f.Contains("…") && M(f) <= 200, "keeps the start and the extension: " + f);
+        Tests.Same(Names.Fit("Photographs of the harbour building site", M, 170), "Photographs…site", "the end starts with a whole word when one is near"); Tests.Same(Names.Fit("The offer for the harbour, second version.pdf", M, 200), "The offer fo…ion.pdf", "and is left alone when none is"); foreach (var w in new[] { 10, 20, 30, 50, 90, 170 }) foreach (var n in new[] { "a b c d e f", "Photo … of the harbour x", "ends with a space ", "   ", "one two" }) Tests.Check(M(Names.Fit(n, M, w)) <= Math.Max(10, w), $"never wider than asked: {n} in {w}");
         Tests.Same(Names.Fit("abc", M, 5), "…", "no room at all"); Tests.Same(Names.Fit(null, M, 50), "", "nothing");
     }
 
@@ -133,8 +134,15 @@ static class More
         Tests.Same(Names.End("agreement-final-version", M, 150), "…final-version", "the end of a long name starts with a whole word"); Tests.Same(Names.End("2026 - version finale (3)", M, 110), "…finale (3)", "even after a dash"); Tests.Same(Names.End("short", M, 150), "short", "what fits is left alone"); Tests.Same(Names.End("abcdefghijklmnopqrstuvwxyz", M, 100), "…rstuvwxyz", "one long word keeps its last letters"); Tests.Same(Names.End("a-verylongwordwithoutanybreak", M, 90), "…anybreak", "a word that is too long is cut"); foreach (var w in new[] { 5, 10, 20, 30 }) Tests.Check(Names.End("a-b-c-d", M, w).Length > 0, "never empty, however narrow");
     }
 
+    public static void TestEmptyWall()
+    {
+        string Said(bool shots, bool files, string folders = "", bool shotsOnly = false, bool docsOnly = false) => PanelWindow.Hope(new Settings { WatchScreenshots = shots, WatchDownloads = files, ExtraFolders = folders }, shotsOnly, docsOnly);
+        Tests.Same(Said(true, true), "Take a screenshot or download a file", "an empty wall says what will bring something"); Tests.Same(Said(true, false), "Take a screenshot", "and only that"); Tests.Same(Said(false, true), "Download a file", "or that"); Tests.Same(Said(false, false), "Drop a file here to keep it", "with everything off, what is left"); Tests.Same(Said(false, false, @"C:\none"), "New files in your folders will land here", "or a folder"); Tests.Same(Said(false, true, "", true), "They are turned off in Settings", "screenshots alone, while they are off"); Tests.Same(Said(true, false, "", false, true), "Drop a file here to keep it", "files alone, while they are off"); Tests.Same(Said(true, true, "", false, true), "Downloads will land here", "as before");
+    }
+
     public static void TestNameRoom()
     {
+        double Ten(string s) => s.Length * 10; foreach (var (wide, want) in new[] { (180, "Step 3 readable|proposals"), (150, "Step 3 readable|proposals"), (165, "Step 3 readable|proposals"), (90, "Step 3|readable|proposals") }) Tests.Same(string.Join("|", Names.Wrap("Step 3 readable - proposals", Ten, wide).Select(l => l.Text)), want, "a lone dash is on neither side of a cut"); Tests.Same(string.Join("|", Names.Wrap("- first of all", Ten, 80).Select(l => l.Text)), "- first|of all", "one that begins the name stays");
         Tests.Same(string.Join(" ", new[] { Covers.Fits(39, 13), Covers.Fits(38, 13), Covers.Fits(10, 13), Covers.Fits(149, 13), Covers.Fits(122, 17), Covers.Fits(78, 22) }), "2 2 2 5 5 2", "a small cover keeps two lines, a tall one shows five at most");
         double M(string s) => s.Length * 8; const string name = "signed-lease-agreement-final-version"; Tests.Check(Names.Lines(name, M, 100, 2).Any(l => l.Contains("…")) && string.Concat(Names.Lines(name, M, 100, Covers.Fits(149, 13))) == name, "with room below, the name is whole");
     }

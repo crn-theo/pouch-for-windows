@@ -125,7 +125,7 @@ sealed class SettingsWindow : Popup
         var show = Group();
         show.Switch("Preview new screenshots", s.FloatScreenshots, v => { s.FloatScreenshots = v; Changed(); });
         // Two things for one capture. The choice is made in Windows, and by the user alone.
-        if (s.FloatScreenshots && Notice.Announces) { var quiet = new Button { Style = (Style)Application.Current.Resources["Soft"], Content = "Turn off", Height = 30 }; AutomationProperties.SetName(quiet, "Turn off in Windows settings"); quiet.Click += (_, _) => Notice.Open(); show.Free("Windows shows them too", quiet, () => Notice.Open()); }
+        if (s.FloatScreenshots && Notice.Announces) { var quiet = new Button { Style = (Style)Application.Current.Resources["Soft"], Content = "Open", Height = 30 }; AutomationProperties.SetName(quiet, "Open the settings of Windows"); quiet.Click += (_, _) => Notice.Open(); show.Free("Windows shows them too", quiet, () => Notice.Open(), "In Windows, turn off Snipping Tool"); }
         show.Switch("Preview new downloads", s.FloatFiles, v => { s.FloatFiles = v; Changed(); });
         if (s.FloatScreenshots || s.FloatFiles)
         {
@@ -151,7 +151,7 @@ sealed class SettingsWindow : Popup
         var bar = Group(); bar.Switch("Show in the taskbar", s.ShowChip, v => { s.ShowChip = v; Changed(); }, s.ShowChip ? null : "An icon near the clock takes its place");
         // A new file that is shown on a card says its name there.
         if (s.ShowChip && !(s.FloatScreenshots && s.FloatFiles)) bar.Switch("Show the name of new files", s.ChipLabel, v => { s.ChipLabel = v; core.Apply(); });
-        var again = Group(); var start = Sign("next", "Set up again", core.ShowSetup); again.Free("Set up again", start, core.ShowSetup); start.Margin = new Thickness(0, 0, 3, 0);
+        var again = Group(); void Ask() => core.ShowSetup(At); var start = Sign("next", "Set up again", Ask); again.Free("Set up again", start, Ask); start.Margin = new Thickness(0, 0, 3, 0);
     }
 
     /// <summary>The usual choices, plus the one in use when it was typed by hand in the settings file.</summary>
@@ -199,7 +199,7 @@ sealed class SettingsWindow : Popup
         {
             if (vk == 0) { StopListening(null); return; }
             if (mods == 0 && vk is 0x08 or 0x2E) { s.Hotkey = ""; core.Apply(); StopListening(null); return; }
-            var k = Shortcut.From(mods, vk); if (k == null) { StopListening("Add Win, Ctrl or Alt to it"); return; }
+            var k = Shortcut.From(mods, vk); if (k == null) { StopListening("Add Win, Ctrl or Alt to it"); return; } if (k.IsNeeded) { StopListening("Other programs need this one"); return; }
             // On many keyboards AltGr is Ctrl+Alt: such a shortcut would eat characters like @ or €.
             if ((mods & (Shortcut.Ctrl | Shortcut.Alt)) == (Shortcut.Ctrl | Shortcut.Alt) && (mods & Shortcut.Win) == 0) { StopListening("Ctrl+Alt is also AltGr, try another one"); return; }
             var old = s.Hotkey; s.Hotkey = k.ToString(); core.Apply(); if (!core.ShortcutTaken) { StopListening(null); return; }

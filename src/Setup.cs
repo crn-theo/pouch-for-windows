@@ -15,16 +15,18 @@ namespace Pouch;
 /// <summary>What the setup page asks. It starts from the present choices, and nobody hears of it before Start.</summary>
 sealed class SetupChoices
 {
-    public bool Shots, Files, Show, Login; public List<string> Folders; public FloatCorner Corner; public string Hotkey; readonly bool shown;
+    public bool Shots, Files, Show, Login; public List<string> Folders; public FloatCorner Corner; public string Hotkey; readonly bool first; readonly SetupChoices was;
 
-    public SetupChoices(Settings s, bool login) { Shots = s.WatchScreenshots; Files = s.WatchDownloads; Folders = s.ExtraFolderList.Distinct(StringComparer.OrdinalIgnoreCase).ToList(); Corner = s.FloatCorner; Show = shown = s.FloatScreenshots || s.FloatFiles; Hotkey = s.Hotkey; Login = login; }
+    public SetupChoices(Settings s, bool login) { Shots = s.WatchScreenshots; Files = s.WatchDownloads; Folders = s.ExtraFolderList.Distinct(StringComparer.OrdinalIgnoreCase).ToList(); Corner = s.FloatCorner; Show = s.FloatScreenshots || s.FloatFiles; Hotkey = s.Hotkey; Login = login; first = s.FirstRun; was = (SetupChoices)MemberwiseClone(); was.Folders = Folders.ToList(); }
 
+    /// <summary>Only what was changed here. The page may stay open for hours, and what was chosen in Settings meanwhile is newer than what it shows.</summary>
     public void Give(Settings s)
     {
-        s.WatchScreenshots = Shots; s.WatchDownloads = Files; s.ExtraFolders = string.Join("|", Folders); s.FloatCorner = Corner; s.Hotkey = Hotkey;
-        // Someone who only wants to see one of the two said so in Settings: that stays, unless the answer changed here.
-        if (Show != shown) s.FloatScreenshots = s.FloatFiles = Show;
+        if (Shots != was.Shots) s.WatchScreenshots = Shots; if (Files != was.Files) s.WatchDownloads = Files; if (Corner != was.Corner) s.FloatCorner = Corner; if (Hotkey != was.Hotkey) s.Hotkey = Hotkey; if (Show != was.Show) s.FloatScreenshots = s.FloatFiles = Show;
+        var same = StringComparer.OrdinalIgnoreCase; s.ExtraFolders = string.Join("|", s.ExtraFolderList.Except(was.Folders.Except(Folders, same), same).Union(Folders.Except(was.Folders, same), same));
     }
+    /// <summary>Null when it was not touched. The first time, what the page shows is not true yet.</summary>
+    public bool? NewLogin => first || Login != was.Login ? Login : null;
 }
 
 /// <summary>Three small questions on a wide quiet ground, one at a time, each with a good answer already there: Enter three times is enough.</summary>
@@ -85,7 +87,7 @@ sealed class SetupPage : Grid
     TextBlock title, line; Grid rest;
 
     /// <summary>For those who listen to the screen.</summary>
-    static void Say(TextBlock t) { if (AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged)) UIElementAutomationPeer.CreatePeerForElement(t)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); }
+    internal static void Say(TextBlock t) { if (AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged)) UIElementAutomationPeer.CreatePeerForElement(t)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); }
     void Line(string t) { if (line.Text == t) return; line.Text = t; Say(line); }
 
     public void Ready() => go.Focus();
@@ -93,36 +95,39 @@ sealed class SetupPage : Grid
     /// <summary>The words and the choices come up one after the other, while the page is already there.</summary>
     public void Arrive()
     {
-        if (!Look.Animate) return; var n = 0; foreach (var e in new UIElement[] { title, line, rest, go, dots }) { var y = new TranslateTransform(); e.RenderTransform = y; y.BeginAnimation(TranslateTransform.YProperty, Look.Ease(0, 420, from: 14, after: n * 50)); e.BeginAnimation(OpacityProperty, Look.Ease(1, 320, from: 0, after: n++ * 50)); }
+        // Until its turn comes, each one is not there yet: an animation that waits shows what is under it.
+        if (!Look.Animate) return; var n = 0; foreach (var e in new UIElement[] { title, line, rest, go, dots }) { var y = new TranslateTransform(0, 14); e.RenderTransform = y; e.Opacity = 0; y.BeginAnimation(TranslateTransform.YProperty, Look.Ease(0, 420, from: 14, after: n * 50)); e.BeginAnimation(OpacityProperty, Look.Ease(1, 320, from: 0, after: n++ * 50)); }
     }
 
     // ---- 1. what to keep
 
     void Keep()
     {
-        title.Text = "Hi, I’m Pouch. What should I keep?"; Line("Nothing ever leaves this PC"); rest.HorizontalAlignment = HorizontalAlignment.Center; row = new StackPanel { Orientation = Orientation.Horizontal, Height = 128 }; rest.Children.Add(row);
+        title.Text = "Hi, I’m Pouch. What should I keep?"; rest.HorizontalAlignment = HorizontalAlignment.Center; row = new StackPanel { Orientation = Orientation.Horizontal, Height = 128 }; rest.Children.Add(row);
         void Switch(string kind, string name, bool on, Action<bool> set) { var t = new Answer(kind, name, "tick") { On = on }; var b = new ToggleButton { Style = Of("Tile"), Content = t, IsChecked = on }; AutomationProperties.SetName(b, name); b.Click += (_, _) => { t.On = b.IsChecked == true; set(t.On); Kept(); }; row.Children.Add(b); }
-        Switch("shot", "Screenshots", c.Shots, v => c.Shots = v); Switch("pdf", "Downloads", c.Files, v => c.Files = v); Folders();
+        Switch("shot", "Screenshots", c.Shots, v => c.Shots = v); Switch("pdf", "Downloads", c.Files, v => c.Files = v); Folders(); Kept();
     }
     StackPanel row;
-    void Kept() => Scene.Keep(c.Shots, c.Files, c.Folders.Count > 0);
+    void Kept() { Scene.Keep(c.Shots, c.Files, c.Folders.Count > 0); Line(c.Shots || c.Files || c.Folders.Count > 0 ? "Nothing ever leaves this PC" : "Only what you drop on the pocket"); }
 
     void Folders()
     {
         while (row.Children.Count > 2) row.Children.RemoveAt(2); const int Most = 2;
+        // Two folders of the same name also say where they are.
+        static string Last(string f) => Path.GetFileName(f.TrimEnd('\\')) is { Length: > 0 } n ? n : f; string Called(string f) => c.Folders.Count(o => Last(o).Equals(Last(f), StringComparison.OrdinalIgnoreCase)) > 1 && Path.GetDirectoryName(f.TrimEnd('\\')) is { } up ? Last(up).TrimEnd('\\') + " › " + Last(f) : Last(f);
         foreach (var f in c.Folders.Skip(Math.Max(0, c.Folders.Count - Most)))
         {
-            var short_ = Path.GetFileName(f.TrimEnd('\\')) is { Length: > 0 } n ? n : f; var b = new Button { Style = Of("Tile"), ToolTip = f, Content = new Answer(FileIcons.Folder, Names.Fit(short_, t => Look.Text(t, 14, Brushes.Black, 1, true).Width, 128), "close") { On = true } }; AutomationProperties.SetName(b, "Stop watching " + short_);
+            var short_ = Called(f); var b = new Button { Style = Of("Tile"), Tag = f, ToolTip = f, Content = new Answer(FileIcons.Folder, Names.Fit(short_, t => Look.Text(t, 14, Brushes.Black, 1, true).Width, 128), "close") { On = true } }; AutomationProperties.SetName(b, "Stop watching " + short_);
             b.Click += (_, _) => { c.Folders.Remove(f); Again(); }; row.Children.Add(b);
         }
         if (c.Folders.Count > Most) { var hidden = c.Folders.Take(c.Folders.Count - Most).ToList(); var more = new TextBlock { Text = "+" + hidden.Count, FontSize = 16, FontWeight = FontWeights.Medium, Margin = new Thickness(10, 0, 10, 0), ToolTip = string.Join("\n", hidden) }; more.SetResourceReference(TextBlock.ForegroundProperty, "Muted"); row.Children.Add(more); }
-        var add = new Button { Style = Of("Tile"), Content = new Answer(FileIcons.Folder, "Another folder", "plus") }; AutomationProperties.SetName(add, "Another folder"); add.Click += (_, _) => { if (pick() is not { } f) return; if (!c.Folders.Contains(f, StringComparer.OrdinalIgnoreCase)) c.Folders.Add(f); Again(); }; row.Children.Add(add);
+        var add = new Button { Style = Of("Tile"), Content = new Answer(FileIcons.Folder, "Another folder", "plus") }; AutomationProperties.SetName(add, "Another folder"); add.Click += (_, _) => { var f = pick(); if (f != null && !c.Folders.Contains(f, StringComparer.OrdinalIgnoreCase)) c.Folders.Add(f); Again(); }; row.Children.Add(add);
     }
     /// <summary>The row is made again. What stays glides to its new place.</summary>
     void Again()
     {
-        var before = row.Children.OfType<ButtonBase>().ToDictionary(AutomationProperties.GetName, b => b.TranslatePoint(new Point(), block).X); Folders(); Kept(); UpdateLayout(); if (row.Children[row.Children.Count - 1] is Button add) add.Focus();
-        foreach (var b in row.Children.OfType<ButtonBase>()) if (before.TryGetValue(AutomationProperties.GetName(b), out var x)) { var t = new TranslateTransform(); b.RenderTransform = t; t.BeginAnimation(TranslateTransform.XProperty, Look.Ease(0, 260, from: x - b.TranslatePoint(new Point(), block).X)); } else b.BeginAnimation(OpacityProperty, Look.Ease(1, 240, from: 0));
+        static object Key(ButtonBase b) => b.Tag ?? AutomationProperties.GetName(b); var before = row.Children.OfType<ButtonBase>().ToDictionary(Key, b => b.TranslatePoint(new Point(), block).X); Folders(); Kept(); UpdateLayout(); go.Focus();
+        foreach (var b in row.Children.OfType<ButtonBase>()) if (before.TryGetValue(Key(b), out var x)) { var t = new TranslateTransform(); b.RenderTransform = t; t.BeginAnimation(TranslateTransform.XProperty, Look.Ease(0, 260, from: x - b.TranslatePoint(new Point(), block).X)); } else b.BeginAnimation(OpacityProperty, Look.Ease(1, 240, from: 0));
     }
 
     // ---- 2. where to show it
@@ -138,7 +143,7 @@ sealed class SetupPage : Grid
             var r = SetupScene.Place(f); var b = new RadioButton { Style = Of("Over"), Width = r.Width, Height = r.Height, GroupName = group }; Canvas.SetLeft(b, r.X); Canvas.SetTop(b, r.Y); AutomationProperties.SetName(b, Called(f)); b.Click += (_, _) => Put(true, f);
             b.MouseEnter += (_, _) => Scene.Pointed = f; b.MouseLeave += (_, _) => Scene.Pointed = null; over.Children.Add(b); places[f] = b;
         }
-        hide = new Button { Style = Of("Soft"), Height = 40, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0), Padding = new Thickness(16, 0, 16, 0) }; hide.Click += (_, _) => Put(!c.Show, c.Corner); rest.Children.Add(hide); Put(c.Show, c.Corner);
+        hide = new Button { Style = Of("Soft"), Height = 40, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(16, 0, 16, 0) }; hide.Click += (_, _) => { Put(!c.Show, c.Corner); go.Focus(); }; rest.Children.Add(hide); Put(c.Show, c.Corner);
     }
 
     void Put(bool on, FloatCorner where)
@@ -162,8 +167,9 @@ sealed class SetupPage : Grid
     void Call()
     {
         title.Text = "How will you call me?"; (Scene.Keys.Parent as Panel)?.Children.Remove(Scene.Keys); var hold = new Grid(); hold.Children.Add(Scene.Keys); caps = new Button { Style = Of("Over"), IsTabStop = false }; caps.Click += (_, _) => Record(); hold.Children.Add(caps);
-        change = new Button { Style = Of("Soft"), Height = 40, FontSize = 14, Padding = new Thickness(16, 0, 16, 0), Margin = new Thickness(12, 5, 0, 0) }; change.Click += (_, _) => Record(); var one = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; one.Children.Add(hold); one.Children.Add(change);
-        login = new RowGroup { Margin = new Thickness(0, 18, 0, 0) }; login.Children.Insert(0, new Shade { Radius = 20, Lift = "capsule" }); login.Switch("Open at login", c.Login, v => c.Login = v); var both = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top }; both.Children.Add(one); both.Children.Add(login); rest.Children.Add(both); Keys(null, null);
+        change = new Button { Style = Of("Soft"), Height = 40, FontSize = 14, Padding = new Thickness(16, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, SetupKeys.Face / 2 - 20, 0, 0) }; change.Click += (_, _) => Record(); var one = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; one.Children.Add(hold); one.Children.Add(change);
+        // As wide as the usual keys, whatever is being pressed.
+        login = new RowGroup { Width = 324, Margin = new Thickness(0, 18, 0, 0) }; login.Children.Insert(0, new Shade { Radius = 20, Lift = "capsule" }); login.Switch("Open at login", c.Login, v => c.Login = v); var both = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top }; both.Children.Add(one); both.Children.Add(login); rest.Children.Add(both); Keys(null, null);
     }
 
     void Keys(IReadOnlyList<string> pressed, string note)
@@ -172,16 +178,18 @@ sealed class SetupPage : Grid
         Line(note ?? (taken ? "Another program already uses these keys" : chip ? "Or click the pocket in the taskbar" : "Or click the icon near the clock"));
     }
 
-    void StopListening(string said, bool show = true) { recorder.Stop(); if (show) Keys(null, said); }
+    void StopListening(string said, bool show = true) { recorder.Stop(); if (!show) return; Keys(null, said); go.Focus(); }
+    /// <summary>The user went elsewhere. The keyboard is not touched: it belongs to somebody else by now.</summary>
+    public void Stop() { if (!recorder.Listening) return; recorder.Stop(); Keys(null, null); }
 
     void Record()
     {
         const string Help = "Press the new keys. Esc to cancel, Backspace for none."; if (recorder.Listening) { StopListening(null); return; }
-        recorder.Start(held => Keys(held.Count == 0 ? new List<string> { "…" } : held, Help), (mods, vk) =>
+        caps.Focus(); recorder.Start(held => Keys(held.Count == 0 ? new List<string> { "…" } : held, Help), (mods, vk) =>
         {
             if (vk == 0) { StopListening(null); return; }
             if (mods == 0 && vk is 0x08 or 0x2E) { c.Hotkey = ""; taken = false; StopListening(null); return; }
-            var k = Shortcut.From(mods, vk); if (k == null) { StopListening("Add Win, Ctrl or Alt to it"); return; }
+            var k = Shortcut.From(mods, vk); if (k == null) { StopListening("Add Win, Ctrl or Alt to it"); return; } if (k.IsNeeded) { StopListening("Other programs need this one"); return; }
             // On many keyboards AltGr is Ctrl+Alt: such a shortcut would eat characters like @ or €.
             if ((mods & (Shortcut.Ctrl | Shortcut.Alt)) == (Shortcut.Ctrl | Shortcut.Alt) && (mods & Shortcut.Win) == 0) { StopListening("Ctrl+Alt is also AltGr, try another one"); return; }
             if (!free(k)) { StopListening(string.Join("+", k.Labels()) + " is already taken"); return; }
@@ -191,14 +199,13 @@ sealed class SetupPage : Grid
 
     // ---- the keyboard
 
-    /// <summary>Enter goes on from everywhere, except from a button that does something else.</summary>
+    /// <summary>Enter goes on from everywhere, except from a button that does something else. Once that is done, the keyboard is back on the black one: Enter never undoes what was just clicked.</summary>
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e); if (e.Handled) return; if (recorder.Listening) { e.Handled = true; return; }
-        if (e.Key == Key.Enter && (Keyboard.FocusedElement is not Button || go.IsKeyboardFocused)) { if (!e.IsRepeat) Next(); e.Handled = true; }
+        if (e.Key == Key.Enter && (Keyboard.FocusedElement is not Button || go.IsKeyboardFocused || caps?.IsKeyboardFocused == true)) { if (!e.IsRepeat) Next(); e.Handled = true; }
         else if (e.Key == Key.Escape) { if (!Previous()) Later?.Invoke(); e.Handled = true; } else if (Arrow(e.Key)) e.Handled = true;
     }
-    public void Stop() => recorder.Stop();
 }
 
 /// <summary>What is on a white tile: a small drawing, a name, and in the corner whether it is on.</summary>
@@ -225,7 +232,7 @@ sealed class Answer : FrameworkElement
 /// </summary>
 sealed class SetupWindow : Popup
 {
-    readonly Core core; readonly SetupChoices choices; readonly SetupPage page; readonly Stage stage; bool choosing, over, gone; Native.RECT place;
+    readonly Core core; readonly SetupChoices choices; readonly SetupPage page; readonly Stage stage; bool choosing, over, gone; Native.RECT place; Home home;
     public SetupPage Page => page;
 
     public SetupWindow(Core core) : base(true)
@@ -233,7 +240,7 @@ sealed class SetupWindow : Popup
         this.core = core; stage = new(this); Title = "Set up Pouch"; AllowsTransparency = false; Topmost = false; ShowInTaskbar = true; ShowActivated = true; ResizeMode = ResizeMode.CanMinimize; SetResourceReference(BackgroundProperty, "Ground");
         choices = new(core.Settings, core.Settings.FirstRun || core.StartsWithWindows); page = new(choices, Choose, Free, core.ShortcutTaken, core.Settings.ShowChip, !core.Settings.FirstRun); Content = page; page.Done += Finish; page.Later += Later;
         // Nothing moves behind the back of the user.
-        Activated += (_, _) => { if (!over) page.Scene.Rest(false); }; Deactivated += (_, _) => { page.Stop(); if (!over) page.Scene.Rest(true); };
+        Activated += (_, _) => { if (!over) page.Scene.Rest(false); }; Deactivated += (_, _) => { if (over) return; page.Stop(); page.Scene.Rest(true); };
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -245,15 +252,16 @@ sealed class SetupWindow : Popup
     }
 
     /// <summary>All of the screen that the taskbar leaves.</summary>
-    void Fill() { if (over || gone || WindowState != WindowState.Normal) return; var a = core.Home.Screen.Work; if (a.ToString() == place.ToString()) return; place = a; Place(a); }
+    void Fill() { if (over || gone || WindowState != WindowState.Normal) return; home = core.Now(home); var a = home.Screen.Work; if (a.ToString() == place.ToString()) return; place = a; if (stage.On) stage.Back(); Place(a); }
 
-    public void Open()
+    /// <summary>On the screen it was asked from, also when it is open on another one.</summary>
+    public void Open(Home at)
     {
-        if (over) return; if (!IsVisible)
+        if (over) return; home = at; if (!IsVisible)
         {
             Fill(); if (Stage.Works && Look.Animate) { Cloak(true); Show(); page.Arrive(); Painted(() => { if (gone) return; if (over || !stage.Go(0, 0, Way.Still(1), new(0, 1, 200, Way.Slow), ghost: false, then: stage.Back)) Cloak(false); }); } else Show(); page.Ready();
         }
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Native.SetForegroundWindow(Handle); Activate();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Fill(); Native.SetForegroundWindow(Handle); Activate();
     }
 
     /// <summary>Tests answer in the place of the dialog.</summary>
@@ -263,15 +271,18 @@ sealed class SetupWindow : Popup
     /// <summary>Asks Windows for the shortcut, and gives it back at once.</summary>
     bool Free(Shortcut k) { if (k.ToString() == core.Settings.Hotkey) return !core.ShortcutTaken; if (!Native.RegisterHotKey(Handle, 2, k.Mods | 0x4000, k.Vk)) return false; Native.UnregisterHotKey(Handle, 2); return true; }
 
-    void Later() { if (over || choosing) return; over = true; page.Stop(); if (!Look.Animate || !stage.Go(0, 0, Way.Still(1), new(1, 0, 160, Way.Slow), then: Close)) Close(); }
+    void Later()
+    {
+        if (over || choosing) return; over = true; page.Stop(); if (core.Settings.FirstRun) core.Tell("Click me to go on", 6, at: core.Now(home).Seat); if (!Look.Animate || !stage.Go(0, 0, Way.Still(1), new(1, 0, 160, Way.Slow), then: Close)) Close();
+    }
 
     /// <summary>The page falls into the real pocket, which takes it.</summary>
     void Finish()
     {
-        if (over) return; over = true; core.FinishSetup(choices.Give, choices.Login);
+        if (over) return; over = true; core.FinishSetup(choices.Give, choices.NewLogin);
         page.Scene.Hop(() =>
         {
-            var home = core.Home; if (gone) return; Native.GetWindowRect(Handle, out var r); void End() { if (gone) return; Close(); core.Landed(); }
+            home = core.Now(home); if (gone) return; Native.GetWindowRect(Handle, out var r); void End() { if (gone) return; Close(); core.Landed(home.Seat); }
             double x = home.HasChip ? home.Pocket - r.Left : r.Width, y = home.HasChip ? home.Chip.Centre.Y - r.Top : r.Height; if (!Look.Animate || WindowState != WindowState.Normal || !stage.Go(x, y, new(1, 0.015, 480, Way.Leave), new(1, 0, 480, t => t < 0.72 ? 0 : (t - 0.72) / 0.28), then: End)) End();
         });
     }
@@ -285,16 +296,16 @@ sealed partial class Core
 {
     SetupWindow setup;
     /// <summary>The very first thing one sees. Later on it can be asked for again, with the present choices.</summary>
-    public void ShowSetup() { if (setup == null) { setup = new SetupWindow(this); setup.Closed += (_, _) => { setup = null; Settle(); }; } setup.Open(); }
+    public void ShowSetup(Home? at = null) { if (setup == null) { setup = new SetupWindow(this); setup.Closed += (_, _) => { setup = null; Settle(); }; } setup.Open(at ?? Home); }
 
     /// <summary>The answers of the setup page, all at once. Nothing was watched, saved or written before.</summary>
-    public void FinishSetup(Action<Settings> give, bool login)
+    public void FinishSetup(Action<Settings> give, bool? login)
     {
-        var first = Settings.FirstRun; Settings.FirstRun = false; give(Settings); if (login != StartsWithWindows) StartsWithWindows = login; Apply(); if (first) Seed();
-        // The screenshot taken while the page was still open is not lost.
-        if (waiting is { } s) { waiting = null; Keep(s); }
+        var first = Settings.FirstRun; Settings.FirstRun = false; give(Settings); Log.Release(); Apply(); if (first) { Seed(); KeepWaiting(); }
+        // Last, and what it has to say stays: Windows may refuse it.
+        refused = false; if (login is { } on && on != StartsWithWindows) StartsWithWindows = on;
     }
 
     /// <summary>The page has fallen into the pocket.</summary>
-    public void Landed() { ShowLatest(true, Main); Tell("Ready", 2, at: Main); }
+    public void Landed(Seat at) { ShowLatest(true, at ?? Main); if (!refused) Tell("Ready", 2, at: at ?? Main); }
 }

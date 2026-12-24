@@ -76,11 +76,12 @@ sealed partial class Core : IDisposable
     public Core(string dataFolder, string name = "Pouch")
     {
         data = dataFolder; this.name = name; settingsFile = Path.Combine(data, "settings.ini"); Log.Target = Path.Combine(data, "log.txt");
-        Settings = Settings.Load(settingsFile); Store = new Store(Path.Combine(data, "items.tsv"), () => Settings.KeepCount);
+        Settings = Settings.Load(settingsFile); Log.Hold(Settings.FirstRun); Store = new Store(Path.Combine(data, "items.tsv"), () => Settings.KeepCount);
         Store.Dirty += () => { save.Stop(); save.Start(); }; save.Tick += (_, _) => SaveNow();
         near.Tick += (_, _) => { near.Stop(); panel.Unready(); };
         dwell.Tick += (_, _) => { dwell.Stop(); if (over is not { } s || !Listens(s) || Asking) return; if (Settings.Hover == HoverOpen.Always) OpenAt(s.Home, false); else Pull(s); };
-        settle.Tick += (_, _) => { settle.Stop(); if (panel is not { IsOpen: true } && options == null && marking == null && floats.All(f => f.Kept)) Task.Run(Tidy); };
+        // Tidying up stops everything for a moment: never while the hand draws a box.
+        settle.Tick += (_, _) => { if (marking != null && System.Windows.Input.Mouse.Captured != null) return; settle.Stop(); if (panel is not { IsOpen: true } && options == null && floats.All(f => f.Kept)) Task.Run(Tidy); };
         // The chip is placed again by another thread, which takes a moment, and longer when it waits for its neighbours. The cards follow it each time, or the screen they are on.
         shifted.Tick += (_, _) => { if (--shifts <= 0) shifted.Stop(); FollowBars(); var done = new List<Native.RECT>(); foreach (var f in floats.Where(f => !f.Leaving)) { f.Settle(On(f.Card.Centre), f.Where, done); done.Add(f.Card); } Hold(); };
     }
@@ -125,7 +126,7 @@ sealed partial class Core : IDisposable
         SystemParameters.StaticPropertyChanged += (_, a) => { if (a.PropertyName is "HighContrast") Retheme(); };
         if (name == "Pouch") FollowTheProgram(); Apply(); settingsChanged = false; Seed(); ShowLatest();
         After(900, panel.WarmUp, DispatcherPriority.ApplicationIdle); ahead = new Ahead(this);
-        if (Settings.FirstRun) After(1200, ShowSetup);
+        if (Settings.FirstRun) After(1200, () => ShowSetup());
         // Without a taskbar we are never told that the chip does not fit.
         After(3000, () => { Main.Fits ??= false; ShowTray(); CheckMissing(); });
     }
@@ -215,14 +216,19 @@ sealed partial class Core : IDisposable
 
     static string Program => "\"" + Native.OwnPath() + "\"";
 
+    /// <summary>Windows said no the last time.</summary>
+    bool refused;
     public bool StartsWithWindows
     {
         get => Login.Command != null && !Login.TurnedOff;
-        set { Login.Command = value ? Program : null; if (value) Login.TurnOn(); }
+        set { if (!Enlist(() => { Login.Command = value ? Program : null; if (value) Login.TurnOn(); })) { refused = true; Tell("Could not set Open at login", 6, failure: true); } }
     }
 
+    /// <summary>A policy or an antivirus may forbid that list. Nothing else has to suffer from it.</summary>
+    static bool Enlist(Action change) { try { change(); return true; } catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException) { Log.Write("the startup list", e); return false; } }
+
     /// <summary>When the program was moved to another folder, its entry in the Windows startup list moves with it. Turned off in Task Manager, it stays off.</summary>
-    static void FollowTheProgram() { if (Login.Command is { } old && old != Program) Login.Command = Program; }
+    static void FollowTheProgram() => Enlist(() => { if (Login.Command is { } old && old != Program) Login.Command = Program; });
 
     // ---- which window, and where
 
@@ -338,12 +344,12 @@ sealed partial class Core : IDisposable
     public bool FromEditor => previous != IntPtr.Zero && ShiftForEditors.Editors.Contains(Native.ProcessName(previous));
     /// <summary>From the keyboard, it opens on the screen the user is looking at.</summary>
     public void OpenPanel(bool focus, bool byShortcut = false) => OpenAt(byShortcut ? Eyes() : Home, focus);
-    void OpenAt(Home home, bool focus) { if (Settings.FirstRun) { ShowSetup(); return; } Unmenu(); LeaveFloats(); options?.Close(); panel.Open(home, focus); }
+    void OpenAt(Home home, bool focus) { if (Settings.FirstRun) { ShowSetup(home); return; } Unmenu(); LeaveFloats(); options?.Close(); panel.Open(home, focus); }
 
     /// <summary>Opens where it was asked from: "at", or the panel that has just made room for it.</summary>
     public void ShowSettings(Home? at = null)
     {
-        if (Settings.FirstRun) { ShowSetup(); return; }
+        if (Settings.FirstRun) { ShowSetup(at); return; }
         var home = at ?? (panel.IsOpen || DateTime.UtcNow - panel.ClosedAt < TimeSpan.FromSeconds(1) ? Now(panel.At) : Home);
         // On its way out on another screen, it goes on leaving and another one opens here. While a folder is being chosen it cannot leave, and only comes to the front.
         if (options is { Choosing: false } old && !old.At.Beside(home)) { options = null; old.Close(); }

@@ -108,7 +108,7 @@ sealed class TaskbarChip : IDisposable
         }
     }
 
-    public void Dispose() { quit = true; wake.Set(); paint.Post(() => { if (chip != null) { Native.RevokeDragDrop(chip.Handle); chip.Destroy(); } paint.Dispose(); }); }
+    public void Dispose() { quit = true; wake.Set(); paint.Post(() => { chip?.Destroy(); paint.Dispose(); }); }
 
     // ---- "chip" thread: no COM to Explorer, no SendMessage, no focus, no menu, no disk, no waiting
 
@@ -149,7 +149,8 @@ sealed class TaskbarChip : IDisposable
         if (Interlocked.Exchange(ref beating, 1) == 1) return;
         System.Threading.Tasks.Task.Run(() =>
         {
-            using var done = new AutoResetEvent(false); while (!quit && (moving || rolling)) { if (Native.DwmFlush() != 0) Thread.Sleep(15); paint.Post(() => { try { if (rolling) Roll(); if (moving) Advance(); } finally { done.Set(); } }); done.WaitOne(200); }
+            // Not disposed: a picture that took too long still speaks to it afterwards.
+            var done = new AutoResetEvent(false); while (!quit && (moving || rolling)) { if (Native.DwmFlush() != 0) Thread.Sleep(15); paint.Post(() => { try { if (rolling) Roll(); if (moving) Advance(); } finally { done.Set(); } }); done.WaitOne(200); }
             Interlocked.Exchange(ref beating, 0); if (!quit && (moving || rolling)) Beat();
         });
     }
@@ -207,8 +208,8 @@ sealed class TaskbarChip : IDisposable
             case Native.WM_LBUTTONUP: { var click = armed; armed = false; Native.ReleaseCapture(); if (click) Mouse?.Invoke(m, x, y); return IntPtr.Zero; }
             case Native.WM_CAPTURECHANGED: armed = false; return IntPtr.Zero;
             case Native.WM_RBUTTONUP: case Native.WM_MBUTTONUP: Mouse?.Invoke(m, x, y); return IntPtr.Zero;
-            // Explorer went away and took the window with it.
-            case Native.WM_NCDESTROY: tracking = armed = moving = false; wake.Set(); break;
+            // Explorer may have taken the window with it. Asked later, Windows would not know it any more, and keep the chip in memory for good.
+            case Native.WM_NCDESTROY: if (chip != null) Native.RevokeDragDrop(chip.Handle); tracking = armed = moving = false; wake.Set(); break;
         }
         return null;
     }

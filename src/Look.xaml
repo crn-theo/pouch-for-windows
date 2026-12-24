@@ -11,7 +11,7 @@
 
   <Style x:Key="Ring"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle RadiusX="18" RadiusY="18" Margin="-3" Stroke="{DynamicResource Ink}" StrokeThickness="2"/></ControlTemplate></Setter.Value></Setter></Style>
 
-  <!-- A quiet capsule. "Ink" is its strong version, "Word" the one that only shows its shape under the pointer, "Disc" the one that holds an icon. -->
+  <!-- A quiet capsule, with an edge where contrast is asked for. "Ink" is its strong version, "Word" the one that only shows its shape under the pointer, "Disc" the one that holds an icon. -->
   <Style x:Key="Soft" TargetType="ButtonBase">
     <Setter Property="FontFamily" Value="{StaticResource Face}"/>
     <Setter Property="FontWeight" Value="Medium"/>
@@ -19,6 +19,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
     <Setter Property="Background" Value="{DynamicResource Fill}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource FillOver}"/>
+    <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Height" Value="32"/>
     <Setter Property="Padding" Value="14,0"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
@@ -28,7 +29,7 @@
         <ControlTemplate TargetType="ButtonBase">
           <Grid x:Name="G" RenderTransformOrigin="0.5,0.5" Background="Transparent">
             <Grid.RenderTransform><ScaleTransform x:Name="S"/></Grid.RenderTransform>
-            <p:Plate x:Name="B" Radius="99" Fill="{TemplateBinding Background}"/>
+            <p:Plate x:Name="B" Radius="99" Fill="{TemplateBinding Background}" Rim="{DynamicResource SoftRim}" RimSize="{Binding BorderThickness.Left, RelativeSource={RelativeSource TemplatedParent}}"/>
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" Margin="{TemplateBinding Padding}"/>
           </Grid>
           <ControlTemplate.Triggers>
@@ -44,9 +45,9 @@
     </Setter>
   </Style>
   <Style x:Key="Inky" TargetType="ButtonBase" BasedOn="{StaticResource Soft}">
-    <Setter Property="Foreground" Value="{DynamicResource OnInk}"/><Setter Property="Background" Value="{DynamicResource Ink}"/><Setter Property="BorderBrush" Value="{DynamicResource InkOver}"/>
+    <Setter Property="Foreground" Value="{DynamicResource OnInk}"/><Setter Property="Background" Value="{DynamicResource Ink}"/><Setter Property="BorderBrush" Value="{DynamicResource InkOver}"/><Setter Property="BorderThickness" Value="0"/>
   </Style>
-  <Style x:Key="Word" TargetType="ButtonBase" BasedOn="{StaticResource Soft}"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="{DynamicResource Fill}"/><Setter Property="Padding" Value="12,0"/></Style>
+  <Style x:Key="Word" TargetType="ButtonBase" BasedOn="{StaticResource Soft}"><Setter Property="BorderThickness" Value="0"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="{DynamicResource Fill}"/><Setter Property="Padding" Value="12,0"/></Style>
   <Style x:Key="Disc" TargetType="ButtonBase" BasedOn="{StaticResource Word}"><Setter Property="Width" Value="32"/><Setter Property="Padding" Value="0"/></Style>
 
   <!-- A word that is on or off: plain, then ink. -->

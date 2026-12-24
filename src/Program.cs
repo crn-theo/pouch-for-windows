@@ -32,7 +32,7 @@ static class Program
             // Half started would be worse than not at all: running, invisible, and in the way of the next attempt.
             // Whoever starts a newer one sees what starting it always shows: the panel.
             try { core.Start(); if (after) Tell(name, Core.OpenMessage); }
-            catch (Exception e) { Log.Write("starting", e); MessageBox.Show("Pouch could not start. The reason is in " + Log.Target, "Pouch"); Core.EndLoop(code = 1); }
+            catch (Exception e) { Log.Release(); Log.Write("starting", e); MessageBox.Show("Pouch could not start. The reason is in " + Log.Target, "Pouch"); Core.EndLoop(code = 1); }
         }));
         // Not app.Run: with it, WPF closes the program as soon as Windows asks whether the session may end. Another program can still say no,
         // and Pouch would be gone. Core.OnHost waits for the decision.

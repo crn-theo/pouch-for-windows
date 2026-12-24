@@ -100,6 +100,10 @@ static class Tests
         Same(s.Mods, Shortcut.Win | Shortcut.Alt, "modifiers"); Same(s.Vk, 0x56u, "key"); Same(s.ToString(), "Win+Alt+V", "text");
         foreach (var good in new[] { "Ctrl+Shift+Space", "F9", "Win+Shift+1", "Ctrl+#DC", "Ctrl+Alt+F12", "Win+Enter" }) Same(Shortcut.Parse(good)?.ToString(), good, "round trip " + good);
         foreach (var bad in new[] { "V", "Shift+A", "Win+", "", null, "Ctrl", "Ctrl+Alt", "Ctrl+#FFF", "Ctrl+9x", "Banana+V" }) Check(Shortcut.Parse(bad) == null, "refuses " + bad);
+        foreach (var no in new[] { "Ctrl+C", "Ctrl+V", "Ctrl+1", "Ctrl+Enter", "Ctrl+Left", "F5", "Shift+F10", "Alt+F4", "Alt+Tab", "Alt+Left" }) Check(Shortcut.Parse(no).IsNeeded, "other programs need " + no);
+        foreach (var free in new[] { "Win+Alt+V", "Ctrl+Shift+V", "Ctrl+Space", "Alt+Space", "Win+C", "F13", "Ctrl+F9", "Alt+V", "Ctrl+Alt+F12" }) Check(!Shortcut.Parse(free).IsNeeded, "one may have " + free);
+        Same(string.Join("|", Shortcut.Parse("Ctrl+Shift+PageDown").Labels()), "Ctrl|Shift|Page Down", "a key has its own name, not the one of the number pad"); Same(Shortcut.Parse(Shortcut.Parse("Ctrl+Alt+Left").ToString()).Vk, 0x25u, "and is found again");
+        Same(Shortcut.Parse("Win+#AD").Labels().Last(), "Media key", "nor the one of a letter");
     }
 
     // ---- words

@@ -10,12 +10,12 @@
       <TextBlock x:Name="Hint" Text="Drag a box around what matters" Foreground="{DynamicResource Muted}" Margin="10,0,12,0"/>
       <Grid x:Name="Done" Visibility="Collapsed" Margin="0,0,12,0">
         <Grid x:Name="Tick" Width="32" HorizontalAlignment="Left" RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform><Ellipse Fill="{DynamicResource Ink}"/><p:Icon Kind="tick" TextElement.Foreground="{DynamicResource OnInk}"/></Grid>
-        <StackPanel x:Name="Words" Margin="42,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="Said" FontWeight="Medium"/><TextBlock x:Name="SaidPath" Style="{StaticResource Small}" Margin="0,1,0,0"/></StackPanel>
+        <StackPanel x:Name="Words" Margin="42,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="Said" FontWeight="Medium" AutomationProperties.LiveSetting="Polite"/><TextBlock x:Name="SaidPath" Style="{StaticResource Small}" Margin="0,1,0,0"/></StackPanel>
       </Grid>
       <StackPanel Grid.Column="1" Orientation="Horizontal">
-        <Button x:Name="Undo" Style="{StaticResource Disc}" Visibility="Collapsed" Focusable="False" Margin="0,0,6,0" ToolTip="Take the last box back" AutomationProperties.Name="Take the last box back"><p:Icon Kind="undo"/></Button>
-        <Button x:Name="Path" Style="{StaticResource Inky}" Content="Copy path" Focusable="False" Margin="0,0,4,0"/>
-        <Button x:Name="Close" Style="{StaticResource Disc}" Focusable="False" ToolTip="Close" AutomationProperties.Name="Close"><p:Icon Kind="close"/></Button>
+        <Button x:Name="Undo" Style="{StaticResource Disc}" Visibility="Collapsed" Margin="0,0,6,0" ToolTip="Take the last box back (Ctrl+Z)" AutomationProperties.Name="Take the last box back"><p:Icon Kind="undo"/></Button>
+        <Button x:Name="Path" Style="{StaticResource Inky}" Content="Copy path" Margin="0,0,4,0" ToolTip="Ctrl+Shift+C"/>
+        <Button x:Name="Close" Style="{StaticResource Disc}" ToolTip="Close (Esc)" AutomationProperties.Name="Close"><p:Icon Kind="close"/></Button>
       </StackPanel>
     </Grid>
   </Grid>

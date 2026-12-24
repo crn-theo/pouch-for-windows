@@ -168,8 +168,8 @@ sealed partial class Core
         marking?.Leave(); var w = marking = new MarkWindow(this, i); w.Gone += () => { if (marking == w) marking = null; if (!quitting) Settle(); }; w.Open(On(at), from, now);
     }
     public Home HomeAt(Native.POINT p) => On(p);
-    /// <summary>What was marked falls into the pocket.</summary>
-    public void Land(int after) => After(after, () => { if (!quitting) ShowLatest(true); });
+    /// <summary>What was marked falls into this pocket.</summary>
+    public void Land(int after, Seat at) => After(after, () => { if (!quitting) ShowLatest(true, at); });
 
     /// <summary>
     /// Makes the file of what is marked, puts it in the list and on the clipboard. Without any box, the file goes and the original is copied again.
@@ -192,8 +192,8 @@ sealed partial class Core
             ui.BeginInvoke(new Action(() =>
             {
                 if (gone != null) { Store.Forget(new[] { gone }); ShowLatest(); }
-                if (path != null) { Store.Add(new[] { (path, m.From.Kind, Store.Now) }, announce: false, prepare: i => { i.Unread(); i.SetThumb(mini, focus, image.PixelWidth, image.PixelHeight); }); ShowLatest(); }
-                if (quitting) { SaveNow(); return; } if (elsewhere && path != null) Tell("Saved in Pouch instead", 6, failure: true); if (marking == null) Settle(); if (m.Turn != turn) return;
+                if (path != null) { var made = Store.Add(new[] { (path, m.From.Kind, Store.Now) }, announce: false, prepare: i => { i.Unread(); i.SetThumb(mini, focus, image.PixelWidth, image.PixelHeight); }); ahead?.Landed(made); ShowLatest(); }
+                if (quitting) { SaveNow(); return; } if (elsewhere && path != null) Tell("Saved in Pouch instead", 6, failure: true); Settle(); if (m.Turn != turn) return;
                 // Asked on the thread of the clipboard, between two copies: one of ours that is still on its way must not pass for one of someone else.
                 var moved = false; hub.Put(() => new Block[0], c => { moved = c.Sequence != at && c.Sequence != hub.Last; return false; }, _ => ui.BeginInvoke(new Action(() => Give(moved || copies != before))));
             }));
@@ -288,7 +288,7 @@ sealed class MarkWindow : Popup
     public MarkWindow(Core core, Item item) : base(true)
     {
         this.core = core; mark = new(item); stage = new(this); Title = "Mark a spot"; view = Look.Load<FrameworkElement>(Embedded.MarkView); view.Margin = new Thickness(Side); Content = view; field = Get<Grid>("Field"); front = Get<Grid>("Front"); shot = Get<Plate>("Shot"); front.Children.Add(boxes);
-        Get<Button>("Undo").Click += (_, _) => Undo(); Get<Button>("Path").Click += (_, _) => CopyPath(); Get<Button>("Close").Click += (_, _) => Leave(); PreviewKeyDown += OnKey; slow.Tick += (_, _) => { slow.Stop(); if (busy) Say("Saving…", "", false); };
+        Get<Button>("Undo").Click += (_, _) => Undo(); Get<Button>("Path").Click += (_, _) => CopyPath(); Get<Button>("Close").Click += (_, _) => Leave(); view.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => { if (leaving) return; FocusManager.SetFocusedElement(this, null); Focus(); })); PreviewKeyDown += OnKey; slow.Tick += (_, _) => { slow.Stop(); if (busy) Say("Saving…", "", false); };
         field.MouseLeftButtonDown += (_, a) => { if (leaving || of.Width < 1) return; down = a.GetPosition(front); field.CaptureMouse(); a.Handled = true; };
         field.MouseMove += (_, a) => { if (down is not { } from) return; if (a.LeftButton != MouseButtonState.Pressed) { LetGo(); return; } var to = a.GetPosition(front); if (boxes.Now == null && Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) < Slip) return; boxes.Now = Marks.Box(In(from), In(to), of); boxes.InvalidateVisual(); };
         field.MouseLeftButtonUp += (_, _) => { var made = boxes.Now; LetGo(); if (made is { } b) { boxes.All.Add(b); Renew(); } }; field.LostMouseCapture += (_, _) => LetGo();
@@ -386,7 +386,7 @@ sealed class MarkWindow : Popup
     {
         Get<TextBlock>("Hint").Visibility = Visibility.Collapsed; Get<Grid>("Done").Visibility = Visibility.Visible; Get<Grid>("Tick").Visibility = ok ? Visibility.Visible : Visibility.Collapsed; Get<StackPanel>("Words").Margin = new Thickness(ok ? 42 : 10, 0, 0, 0);
         Get<TextBlock>("Said").Text = text; var small = Get<TextBlock>("SaidPath"); small.Visibility = under.Length > 0 ? Visibility.Visible : Visibility.Collapsed; small.Text = Names.Fit(under, s => Look.Text(s, 11, Brushes.Black, 1).Width, Math.Min(460, view.Width - 2 * Mat - 42 - 12 - 174));
-        if (ok) foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) ((ScaleTransform)Get<Grid>("Tick").RenderTransform).BeginAnimation(p, new DoubleAnimation(0.5, 1, TimeSpan.FromMilliseconds(Look.Animate ? 260 : 0)) { EasingFunction = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut } });
+        SetupPage.Say(Get<TextBlock>("Said")); if (ok) foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) ((ScaleTransform)Get<Grid>("Tick").RenderTransform).BeginAnimation(p, new DoubleAnimation(0.5, 1, TimeSpan.FromMilliseconds(Look.Animate ? 260 : 0)) { EasingFunction = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut } });
     }
 
     void OnKey(object s, KeyEventArgs a)
@@ -397,7 +397,8 @@ sealed class MarkWindow : Popup
         {
             // The first Esc lets go of what is under the hand.
             case Key.Escape: if (boxes.Now != null) LetGo(); else Leave(); return;
-            case Key.Enter: if (!a.IsRepeat) Leave(); return;
+            // On a button reached with Tab it presses that one. Once pressed, by hand or by key, the button lets go of the keyboard.
+            case Key.Enter when Keyboard.FocusedElement is not Button: if (!a.IsRepeat) Leave(); return;
             case Key.Z when ctrl: Undo(); return;
             case Key.C when ctrl: if (!a.IsRepeat) { if (shift) CopyPath(); else Copy(); } return;
         }
@@ -420,7 +421,7 @@ sealed class MarkWindow : Popup
             if (boxes.All.Count > 0 && to.HasChip)
             {
                 Get<Grid>("Mat").BeginAnimation(OpacityProperty, Look.Ease(0, 90)); double x = to.Pocket - (picture.Left + picture.Right) / 2.0, y = to.Chip.Centre.Y - ChipView.PaperUp * to.Scale - (picture.Top + picture.Bottom) / 2.0;
-                if (Fly(new(at.Size, wide, Trip, Way.Both), new(at.Seen, 0, 40, t => t, Trip - 30), new(at.X, x, Trip, Way.Both), new(at.Y, y - 13 * to.Scale, Trip, Way.Leave), Finish, true)) { core.Land(Trip - 40); return; }
+                if (Fly(new(at.Size, wide, Trip, Way.Both), new(at.Seen, 0, 40, t => t, Trip - 30), new(at.X, x, Trip, Way.Both), new(at.Y, y - 13 * to.Scale, Trip, Way.Leave), Finish, true)) { core.Land(Trip - 40, to.Seat); return; }
             }
             else if (Fly(new(at.Size, at.Size * 0.965, 150, Way.Slow), new(at.Seen, 0, 130, Way.Slow), new(at.X, at.X, 0), new(at.Y, at.Y, 0), Finish, true)) return;
         }

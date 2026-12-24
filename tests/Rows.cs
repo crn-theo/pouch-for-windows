@@ -47,7 +47,7 @@ static partial class Hands
     {
         var (read, open) = (Notice.Read, Notice.Open); var c = Make("announced", files: 2); var opened = 0; Notice.Open = () => opened++; try
         {
-            Notice.Read = (_, _) => null; var w = Options(c); Check(Says(w, "Windows shows them too"), "while Windows announces captures, the settings say so"); Click(Called<Button>(w, "Turn off in Windows settings")); Check(opened == 1, "and open the page where it is turned off");
+            Notice.Read = (_, _) => null; var w = Options(c); Check(Says(w, "Windows shows them too"), "while Windows announces captures, the settings say so"); Click(Called<Button>(w, "Open the settings of Windows")); Check(Says(w, "In Windows, turn off Snipping Tool"), "and which program it is"); Check(opened == 1, "and open the page where it is turned off");
             void Press() { var s = Called<CheckBox>(w, "Preview new screenshots"); s.IsChecked = s.IsChecked != true; Click(s); Pump(400); } Press(); Check(!Says(w, "Windows shows them too"), "without previews there is nothing to say"); Press(); Check(Says(w, "Windows shows them too"), "with them it is back"); w.Close(); Check(Until(() => !Application.Current.Windows.OfType<SettingsWindow>().Any(), 1500), "closed");
             Notice.Read = (_, _) => 0; w = Options(c); Check(!Says(w, "Windows shows them too"), "once it is off, the row is gone"); w.Close(); Pump(60);
         }

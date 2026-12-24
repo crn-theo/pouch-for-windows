@@ -75,6 +75,16 @@ static partial class Hands
             c.Pause(TimeSpan.FromHours(1)); Check(c.Seats.All(s => Secret<bool>(s.Face, "paused")), "both say when it is paused"); c.Pause(TimeSpan.Zero); Check(!c.Seats.Any(s => Secret<bool>(s.Face, "paused")), "and when it is not");
         }
         Check(Until(() => c.Seats.Count == 1, 4000), "alone again");
+        // Windows keeps what takes the drops until it is told to let go.
+        var left = Gone(c, m); Check(Until(() => { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return left.All(r => !r.IsAlive); }, 5000), "a pocket that is gone is not kept in memory: " + left.Count(r => r.IsAlive));
+    }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static WeakReference[] Gone(Core c, Native.MONITORINFO m) { using (SecondBar(m)) { Until(() => c.Seats.Count == 2 && c.Seats[1].Home.HasChip, 4000); var r = new[] { new WeakReference(c.Seats[1]), new WeakReference(c.Seats[1].Chip) }; Pump(200); return r; } }
+    static void TestChipThreadHeldUp()
+    {
+        // On a busy computer one picture of a movement can take longer than the next one waits for it.
+        var c = Make("heldup", files: 1); Check(Until(() => c.Home.HasChip, 4000), "the pocket is in the taskbar"); Pump(300); var chip = c.Main.Chip; var paint = Secret<MessageThread>(chip, "paint"); var one = new Pixels { W = 56, H = 48, Data = new int[56 * 48] };
+        for (var n = 0; n < 2; n++) { chip.Play(Enumerable.Repeat(one, 12).ToArray(), 56); paint.Post(() => Thread.Sleep(500)); Pump(700); } Check(!File.Exists(Log.Target), "it goes on without a word");
     }
     static T Secret_<T>(Type t, string name) => (T)t.GetField(name, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
 
@@ -155,6 +165,15 @@ static partial class Hands
 
         // The second screen is unplugged while a card stands there.
         to(new(m.Monitor.Left + 200, m.Monitor.Top + 200)); File.WriteAllText(Path.Combine(Of(c, "inbox"), "new.txt"), "x"); Check(Until(() => c.Floats.Count == 1, 4000), "a new file floats"); var f = c.Floats[0]; var pin = In<ToggleButton>(f, "Pin"); pin.IsChecked = true; Click(pin); Check(f.Home.Seat == s, "on the second screen"); Native.PostMessageW(s.Bar, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero); Check(Until(() => c.Seats.Count == 1, 4000), "its taskbar goes"); Check(Until(() => f.Far && f.Home.Seat == null, 4000), "the kept card has no pocket any more, and knows it"); f.Leave(true); Check(Until(() => c.Floats.Count == 0, 2000) && Holds(c.Main) == c.Store.Latest, "it still leaves");
+    });
+
+    static void TestSeatsSetupAndMark() => AtBothPockets("seats8", null, 4, (c, s, m, to) =>
+    {
+        // The setup page stands where it was asked for, moves when it is asked for elsewhere, and falls into the pocket of its screen.
+        Native.RECT Its() { Native.GetWindowRect(Setup().Handle, out var r); return r; } var main = c.Main; Func<int> here = Moves(s), there = Moves(main); c.ShowSettings(s.Home); Pump(300); var o = Application.Current.Windows.OfType<SettingsWindow>().Single(); o.Turn(true); Pump(60); Click(Called<Button>(o, "Set up again")); Check(Until(() => Setup() is { } w && !Cloaked(w), 2500) && Its().ToString() == m.Work.ToString(), "asked for in the settings of the second screen, the page is there: " + Its()); Pump(400);
+        c.ShowSetup(main.Home); Check(Its().ToString() == main.Home.Screen.Work.ToString(), "asked for on the first, it moves: " + Its()); c.ShowSetup(s.Home); Check(OnIt(Its(), m), "and back"); foreach (var x in Application.Current.Windows.OfType<SettingsWindow>().ToList()) x.Close(); Pump(500); int a = there(), b = here(); Flip(Setup(), "Step 3 of 3"); Pump(60); Flip(Setup(), "Done"); Check(Finished(c), "done"); Check(here() > b && there() == a, $"it falls into the pocket of its screen: {here() - b}, {there() - a}"); Pump(2600);
+        // What was marked on one screen falls into the pocket of that one, wherever the hand is by then.
+        var i = c.Store.Items.First(x => x.IsImage); to(m.Monitor.Centre); c.Spot(i, m.Monitor.Centre); var mark = Marker(c); Pump(300); Sweep(mark, 0.2, 0.2, 0.6, 0.5); Until(() => Said(mark) == "Copied", 4000); Pump(700); to(new(300, 300)); a = there(); b = here(); mark.Leave(); Check(Until(() => c.Marker == null, 2000), "it closes"); Pump(700); Check(here() > b && there() == a, $"it falls where it flew to: {here() - b}, {there() - a}");
     });
 
     /// <summary>The clumsy moments: a button held too long, a taskbar that goes under the pointer, or has no room any more.</summary>

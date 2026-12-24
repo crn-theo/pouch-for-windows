@@ -6,7 +6,7 @@ What does not change: one file, no dependency, no connection to the internet, no
 
 ## Build and test
 
-Windows 11 and PowerShell 7, nothing else.
+Windows 11 and PowerShell 7, nothing else. If you took the ZIP of GitHub instead of a clone, first run `Unblock-File build.ps1`.
 
 ```powershell
 pwsh -File build.ps1        # Pouch.exe
@@ -31,3 +31,5 @@ Read the files around yours and write like them: short plain names, dense modern
 ## A release
 
 Change the version in `src/Assembly.cs`, the only place where it is written, and add a chapter to `CHANGELOG.md`. Then push the tag: `v1.0.0` for version 1.0.0. GitHub builds `Pouch.exe`, runs the unit tests and prepares a draft of the release with the file, its SHA-256 and the notes. Try that file, then publish the draft by hand.
+
+Before the repository is public, turn on **Private vulnerability reporting** in its settings, under Security. `SECURITY.md` and `CODE_OF_CONDUCT.md` send people to a button that is not there without it.

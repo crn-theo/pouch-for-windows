@@ -20,8 +20,8 @@ static class Covers
         // The first page of a PDF says more than its icon. Where there is room it stands on the right, whole, and the name keeps to the left. Elsewhere it looks out from below.
         if (i.Page is { } page)
         {
-            double a = (double)page.PixelWidth / page.PixelHeight, h = Math.Min(r.Height - 28, 124 / a), w = h * a; dc.PushClip(Shapes.Soft(r, round));
-            if (roomy) { Leaf(dc, page, new Rect(r.Right - 14 - w, r.Y + (r.Height - h) / 2, w, h), dpi); wide = r.Width - side - w - 24; size = low ? 16 : 17; } else if (!covered && r.Width > 124) { w = Math.Min(40, 46 * Math.Sqrt(a)); Leaf(dc, page, new Rect(r.Right - 13 - w, r.Bottom - Math.Min(41, w / a + 12), w, w / a), dpi); } dc.Pop();
+            dc.PushClip(Shapes.Soft(r, round));
+            if (roomy) { var leaf = Leaf(page, r); Leaf(dc, page, leaf, dpi); wide = r.Width - side - leaf.Width - 24; size = low ? 16 : 17; } else if (!covered && r.Width > 124) { double a = (double)page.PixelWidth / page.PixelHeight, w = Math.Min(40, 46 * Math.Sqrt(a)); Leaf(dc, page, new Rect(r.Right - 13 - w, r.Bottom - Math.Min(41, w / a + 12), w, w / a), dpi); } dc.Pop();
         }
         var ink = Look.Get("Ink"); var name = Names.Short(i); double Measure(string x) => Look.Text(x, size, ink, dpi, true).Width; double Snap(double at) => Math.Round(at * dpi) / dpi;
         // With nothing to read in it, the icon has the place to itself. What can be read keeps its room under two lines of name.
@@ -35,6 +35,12 @@ static class Covers
 
     /// <summary>How many lines of a name have room above its icon, with some air between them: two at least, and never a column of words.</summary>
     internal static int Fits(double room, double size) => Math.Max(2, Math.Min(5, (int)((room - 8) / Math.Round(size * 1.17))));
+
+    /// <summary>Where the first page stands on a wide cover.</summary>
+    public static Rect Leaf(BitmapSource page, Rect r) { double a = (double)page.PixelWidth / page.PixelHeight, h = Math.Min(r.Height - 28, 124 / a), w = h * a; return new(r.Right - 14 - w, r.Y + (r.Height - h) / 2, w, h); }
+
+    /// <summary>The corner of the page when it reaches down to where the ring is. Then it carries the ring, all of it. A page that ends higher leaves it on the cover.</summary>
+    public static Point? Corner(Item i, Rect r) => !i.HasPicture && r.Width > 200 && r.Height > 120 && i.Page is { } page && Leaf(page, r).BottomRight is var at && at.Y > r.Bottom - 36 ? at : null;
 
     /// <summary>A page of paper, with the shade it throws.</summary>
     static void Leaf(DrawingContext dc, BitmapSource page, Rect r, double dpi)

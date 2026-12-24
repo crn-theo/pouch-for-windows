@@ -121,6 +121,7 @@ sealed partial class Core
     /// <summary>Files dropped on the chip or the panel. They stay where they are, we only remember them.</summary>
     public void TakeIn(IEnumerable<string> files)
     {
+        if (Settings.FirstRun) Tell("Finish the setup first", 5);
         var some = files.Take(100).ToList(); Store.Add(some.Select(f => (f, ItemKind.Drop, Store.Now)).ToList()); if (some.Any(Files.IsRemote)) CheckMissing();
         // Some archive programs hand out a copy that they delete as soon as the drop is over. Better said now than found out later.
         var temp = Path.GetTempPath(); var brief = some.Where(f => f.StartsWith(temp, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -157,11 +158,27 @@ sealed partial class Core
     readonly HashSet<string> saved = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Held while deciding whether a picture is new and saving it, so that both ways in never miss each other.</summary>
     readonly object shotsGate = new();
-    Snap waiting;
+    /// <summary>The latest one taken while the setup page still waits for its answer.</summary>
+    (Snap Of, DateTime At)? waiting;
 
     Task saving = Task.CompletedTask;
     /// <summary>Pictures are saved one after the other, away from the clipboard: while a folder on a server makes us wait, one can still copy, and the next screenshot is seen.</summary>
     void Keep(Snap s) { lock (saved) saving = saving.ContinueWith(_ => { try { OnPicture(s); } catch (Exception e) { Log.Write("keeping a picture", e); } }, TaskScheduler.Default); }
+
+    /// <summary>It is not lost. Windows usually saved it too, while nobody was watching: then its file is the one, and Seed has it.</summary>
+    void KeepWaiting()
+    {
+        if (waiting is not var (s, at)) return; waiting = null; var folder = Settings.WatchScreenshots ? Known(Native.Screenshots) : null;
+        lock (saved) saving = saving.ContinueWith(_ =>
+        {
+            try
+            {
+                if (folder == null) return; var print = Dib.Fingerprint(s.Image);
+                foreach (var f in new DirectoryInfo(folder).EnumerateFiles()) if ((f.LastWriteTimeUtc - at).Duration() < TimeSpan.FromMinutes(1) && Pictures.Whole(f.FullName) is { } image && Dib.Fingerprint(image) == print) { lock (shotsGate) shots[print] = new Seen(f.FullName); return; }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }, TaskScheduler.Default); Keep(s);
+    }
 
     /// <summary>Asked from the interface, so its lock is never held while a disk is working.</summary>
     bool IsOurShot(string path) { lock (saved) return saved.Contains(path); }
@@ -171,7 +188,7 @@ sealed partial class Core
     {
         if (Paused || !(s.IsScreenshot ? Settings.WatchScreenshots : Settings.WatchCopies)) return;
         // Nothing is saved before the user said yes, but the latest one waits for the answer.
-        if (Settings.FirstRun) { waiting = s; ui.BeginInvoke(new Action(() => Tell("Finish the setup first", 5))); return; }
+        if (Settings.FirstRun) { waiting = (s, DateTime.UtcNow); ui.BeginInvoke(new Action(() => Tell("Finish the setup first", 5))); return; }
         var print = Dib.Fingerprint(s.Image); var mini = Small(s.Image); var focus = Focus.Find(mini, Mini.Ratio); string path; bool echo, elsewhere = false;
         lock (shotsGate)
         {
@@ -300,7 +317,7 @@ sealed partial class Core
     void ShowCard(IReadOnlyList<Item> items, BitmapSource picture)
     {
         // It appears where the hand is.
-        var home = Hand(); if (quitting || Quiet.On(home.Screen) || panel.IsOpen || Asking) { ShowLatest(true); return; }
+        var home = Hand(); if (quitting || Quiet.On(home.Screen) || panel.IsOpen || marking != null || Asking) { ShowLatest(true); return; }
         // Files landing one after the other share a card, and so do screenshots taken in a row, but never one with the other.
         // A card under the pointer, or just pulled out of the pocket, is left alone: the user is busy with it.
         var shot = items[0].Kind == ItemKind.Screenshot; var current = floats.LastOrDefault(f => !f.Held && !f.Leaving); var all = items.ToList();

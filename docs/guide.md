@@ -45,6 +45,7 @@ Everything Pouch answers to, and what is good to know. Start with the [README](.
 | Drag | a box; the marked picture is copied when you let go. From the second box on, they are numbered |
 | `Ctrl+Z` | take the last box back |
 | `Ctrl+C`, `Ctrl+Shift+C` | copy again, copy the path |
+| `Tab` | go to the buttons, `Enter` presses the one it is on |
 | `Esc`, `Enter`, or a press outside | close |
 
 The original is never touched. The marked picture is a new file, `<name>-marked.png`, at full size, in the folder for screenshots. Take every box back and that file is gone again.
@@ -57,7 +58,7 @@ The original is never touched. The marked picture is a new file, `<name>-marked.
 
 ## Paths and terminals
 
-- Take a screenshot, go to Windows Terminal, Git Bash or another stand-alone terminal, press `Ctrl+V`: you get its path. The same goes for a window that asks you to choose a file. Elsewhere, VS Code's terminal included, `Ctrl+V` works as usual.
+- Take a screenshot, go to Windows Terminal or another stand-alone terminal, press `Ctrl+V`: you get its path. In Git Bash the key for pasting is `Shift+Insert`. The same goes for a window that asks you to choose a file. Elsewhere, VS Code's terminal included, `Ctrl+V` works as usual.
 - Where an app asks you to choose a file, `Enter` in the panel writes the path in the box for its name. Pouch never presses Open for you.
 - In a WSL tab, `Ctrl+V` gives Windows paths. Right-click the item in the panel and choose **Copy WSL path** instead.
 
@@ -77,9 +78,9 @@ The original is never touched. The marked picture is a new file, `<name>-marked.
 - The first time, Pouch asks three small questions: what to keep, where to show new files, and which keys open it. **Not now** closes that page without deciding anything: click the pocket to bring it back. To answer again later, choose **Set up again** in Settings, More.
 - Pouch remembers the last 300 screenshots and files, plus the pinned ones. The first time, it starts with the newest ones you already have. What came to a server or a USB drive while Pouch was not running is added as soon as it can be reached.
 - Text read from a picture or a PDF can hold a mistake or miss a lone sign, above all in very small print. Check a code before you rely on it. Text from documents is exact. Pictures are read in the languages your Windows can read: Windows Settings, Time and language, adds others.
-- New screenshots and downloads are read a few seconds after they arrive, so that a search is ready before you type. Older ones are read only while the computer is plugged in and nobody has touched it for a minute. Files on a server or a USB drive, hidden or encrypted files, and very large ones are never read ahead: a search reads those it can when you search.
+- New screenshots and downloads are read a few seconds after they arrive, so that a search is ready before you type. Older ones are read only while the computer is plugged in and nobody has touched it for a minute. Files on a USB drive, hidden or encrypted files, and very large ones are never read ahead: those it can read are read when you search. Files on a server are found by name and day only.
 - While it reads a file or draws a PDF, a second Pouch shows in Task Manager. It gives way to your other programs and leaves a few seconds later.
-- Windows announces each screenshot too, in the corner of the screen, and the card then stands beside that announcement. To keep only the card, press **Turn off** next to **Windows shows them too** in the Settings of Pouch: it opens the notifications page of Windows, where you turn off Snipping Tool. Pouch never changes that setting itself.
+- Windows announces each screenshot too, in the corner of the screen, and the card then stands beside that announcement. To keep only the card, press **Open** next to **Windows shows them too** in the Settings of Pouch: it opens the notifications page of Windows, where you turn off Snipping Tool. Pouch never changes that setting itself.
 - Give a screenshot a name in Explorer and Pouch shows that name. It is still found by typing `screenshot`.
 - Dragging straight out of an archive program may only give a temporary copy. Extract the file first.
 - The pocket keeps its place: icons and widgets that come and go beside the clock do not push it around. When something really needs that place, it glides to the next free one, never while you are using it.

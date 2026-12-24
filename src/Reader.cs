@@ -54,7 +54,7 @@ sealed class Ahead : IDisposable
 
     public void Dispose() { gone = true; next.Stop(); core.Store.Arrived -= Landed; core.Panel.OpenChanged -= Turned; ear?.Destroy(); }
 
-    void Landed(IReadOnlyList<Item> items)
+    public void Landed(IReadOnlyList<Item> items)
     {
         foreach (var i in passed.Keys.Where(i => !core.Store.Items.Contains(i)).ToList()) passed.Remove(i);
         if (Time() - landed > Soon) crowd = 0; landed = Time();

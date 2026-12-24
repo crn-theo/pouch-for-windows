@@ -6,6 +6,7 @@ if ($Tag -and $Tag -ne "v$version") { throw "The tag is $Tag, but src/Assembly.c
 $text = [IO.File]::ReadAllText("$PSScriptRoot\..\CHANGELOG.md").Replace("`r`n", "`n")
 $chapter = [regex]::Match($text, "(?ms)^## $([regex]::Escape($version))\s*?\n(.*?)(?=^## |\z)").Groups[1].Value.Trim()
 if (-not $chapter) { throw "CHANGELOG.md has no chapter ""## $version""." }
+$repo = $env:GITHUB_REPOSITORY ?? 'crn-theo/pouch-for-windows'
 $hash = (Get-FileHash -LiteralPath $Exe -Algorithm SHA256).Hash.ToLowerInvariant()
 @"
 $chapter
@@ -15,6 +16,8 @@ $chapter
 ``````
 $hash
 ``````
+
+GitHub signs where this file was made. To check that it comes from the sources of this release: ``gh attestation verify Pouch.exe --repo $repo``
 
 $Built
 "@

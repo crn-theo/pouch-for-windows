@@ -124,7 +124,7 @@ sealed class SetupScene : FrameworkElement
     /// <summary>Where each thing stands once it is in the pocket: side by side like flowers, or the first one alone when the pocket is small.</summary>
     void Arrange()
     {
-        var on = held.Where(h => h.On).ToList(); foreach (var h in held) { var n = on.IndexOf(h); if (n < 0) { h.Seen.To = 0; continue; } var side = on.Count == 1 ? 0 : on.Count == 2 ? n * 2 - 1 : h.Kind == "shot" ? 0 : h.Kind == "pdf" ? -1 : 1; h.X.To = side * (h.Kind == FileIcons.Folder ? 3.4 : on.Count == 2 ? 4 : 5); h.Lean.To = side * (on.Count == 2 ? 9 : 15); if (step == 0) { if (!h.Falls && h.Up.To < 0) h.Up.To = 0; if (h.Up.At > -20 || !Look.Animate) h.Seen.To = 1; h.Up.To = 0; } }
+        var on = held.Where(h => h.On).ToList(); foreach (var h in held) { var n = on.IndexOf(h); if (n < 0) { h.Seen.To = 0; continue; } var side = on.Count == 1 ? 0 : on.Count == 2 ? n * 2 - 1 : h.Kind == "shot" ? 0 : h.Kind == "pdf" ? -1 : 1; h.X.To = side * (on.Count == 2 ? 3 : 3.5); h.Lean.To = side * (on.Count == 2 ? 8 : 10); if (step == 0) { if (!h.Falls && h.Up.To < 0) h.Up.To = 0; if (h.Up.At > -20 || !Look.Animate) h.Seen.To = 1; h.Up.To = 0; } }
     }
 
     /// <summary>Everything where it is going, at once.</summary>
@@ -216,8 +216,8 @@ sealed class SetupScene : FrameworkElement
         {
             var o = Math.Max(0, Math.Min(1, h.Seen.At)) * (h == one ? 1 - gone * small : 1 - Math.Min(1, small * 1.6)); if (o < 0.01) continue; double Mix(double a, double b) => a + (b - a) * small; var alone = held.Count(z => z.On) == 1; 
             double middle = 14 + h.X.At * (1 - small), up = h.Up.At * (1 - small); dc.PushOpacity(o); dc.PushTransform(new RotateTransform(h.Lean.At * (1 - small), 14 + h.X.At * (1 - small), 22)); dc.PushTransform(new TranslateTransform(0, up));
-            if (h.Kind == "shot") { double w = Mix(alone ? 21 : 18, 22), t = Mix(alone ? -8.5 : -10.5, -8), hi = w * (1.06 - 0.12 * small); var r = new Rect(middle - w / 2, t, w, hi); if (k > 1.5) Shade.Draw(dc, r, 3.1, "print", 6 * dpi); dc.DrawGeometry(Brushes.White, null, Shapes.Soft(r, 3.1)); r.Inflate(-0.9, -0.9); Hills(dc, r, 2.3); }
-            else { var hi = Mix(h.Kind == "pdf" ? alone ? 21 : 19 : alone ? 20 : 17, 22.5); FileIcons.Draw(dc, h.Kind, new Point(middle - FileIcons.Width(h.Kind, hi) / 2, Mix(h.Kind == "pdf" ? -8 : -5.5, h.Kind == "pdf" ? -8 : -6)), hi, peeking: true); }
+            if (h.Kind == "shot") { double w = Mix(alone ? 21 : 15, 22), t = Mix(alone ? -8.5 : -10, -8), hi = w * Mix(alone ? 1.06 : 1.32, 0.94); var r = new Rect(middle - w / 2, t, w, hi); if (k > 1.5) Shade.Draw(dc, r, 3.1, "print", 6 * dpi); dc.DrawGeometry(Brushes.White, null, Shapes.Soft(r, 3.1)); r.Inflate(-0.9, -0.9); Hills(dc, r, 2.3); }
+            else { var hi = Mix(h.Kind == "pdf" ? alone ? 21 : 19 : alone ? 20 : 14.5, 22.5); FileIcons.Draw(dc, h.Kind, new Point(middle - FileIcons.Width(h.Kind, hi) / 2, Mix(h.Kind == "pdf" ? -8 : alone ? -5.5 : -3.6, h.Kind == "pdf" ? -8 : -6)), hi, peeking: true); }
             dc.Pop(); dc.Pop(); dc.Pop();
         }
         dc.PushTransform(new TranslateTransform(0, -0.5)); dc.DrawGeometry(Shadow, null, ChipView.Front); dc.Pop(); dc.DrawGeometry(Look.Get("PocketFront"), null, ChipView.Front); if (!Look.HighContrast) dc.DrawGeometry(null, k > 1.5 ? Thread : ChipView.Hem, ChipView.Mouth); dc.Pop(); dc.Pop();
@@ -260,7 +260,8 @@ sealed class SetupScene : FrameworkElement
 /// <summary>The keys of the shortcut, large, standing out of the page. They go down when the scene presses them.</summary>
 sealed class SetupKeys : FrameworkElement
 {
-    const double High = 58, Gap = 8, Deep = 5; List<string> keys = new(); public readonly List<Spring> Down = new();
+    /// <summary>"Face" is how high the top of a key is: what stands beside the keys is centred on it.</summary>
+    const double High = 58, Gap = 8, Deep = 5; public const double Face = High - Deep; List<string> keys = new(); public readonly List<Spring> Down = new();
     public SetupKeys() { Height = High; IsHitTestVisible = false; }
     static double Wide(string k) => Math.Max(70, Math.Ceiling(Look.Text(k, 18, Brushes.Black, 1, true).Width) + 40);
     public void Show(IReadOnlyList<string> all) { keys = all.ToList(); Down.Clear(); Down.AddRange(keys.Select(_ => new Spring(0, 34, 0.7))); Width = keys.Sum(Wide) + Gap * Math.Max(0, keys.Count - 1); InvalidateVisual(); }

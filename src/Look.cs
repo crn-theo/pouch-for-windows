@@ -48,11 +48,11 @@ static class Look
         r["Face"] = Face; r["OnThumb"] = r["Ink"]; r["Cover"] = Dark ? Fall("#363639", "#2B2B2D") : B("#FFFFFF"); r["CoverRim"] = Dark ? Fall("#26FFFFFF", "#0AFFFFFF") : B("#12000000");
         // The button that lies on a picture, whatever the theme: white paper, then ink once it has done its work.
         r["Slip"] = B("#FFFFFF"); r["OnSlip"] = B("#0B0B0C"); r["SlipDone"] = B("#0B0B0C"); r["SlipRim"] = B("#1A000000"); r["SlipDoneRim"] = B(Dark ? "#3DFFFFFF" : "#00000000");
-        r["PocketFront"] = Dark ? Fall("#FFFFFF", "#DCDCE2") : Fall("#42424B", "#18181C"); Set("PocketBack", "#0C0C0F", "#55555E"); // the pocket in the taskbar
+        r["SoftRim"] = Brushes.Transparent; r["PocketFront"] = Dark ? Fall("#FFFFFF", "#DCDCE2") : Fall("#42424B", "#18181C"); Set("PocketBack", "#0C0C0F", "#55555E"); // the pocket in the taskbar
         var g = ((SolidColorBrush)r["Ground"]).Color; r["GroundColor"] = g; r["GroundClear"] = Color.FromArgb(0, g.R, g.G, g.B);
         if (!HighContrast) return;
         foreach (var k in new[] { "Ground", "Paper", "Fill", "Cover", "Slip" }) r[k] = SystemColors.WindowBrush; r["Thumb"] = SystemColors.HighlightBrush; r["OnThumb"] = SystemColors.HighlightTextBrush;
-        foreach (var k in new[] { "Ink", "Muted", "Rim", "PictureEdge", "Print", "CoverRim", "Hair", "PocketFront", "PocketBack", "OnSlip", "SlipDone", "SlipRim", "SlipDoneRim" }) r[k] = SystemColors.WindowTextBrush; r["Track"] = SystemColors.GrayTextBrush;
+        foreach (var k in new[] { "Ink", "Muted", "Rim", "PictureEdge", "Print", "CoverRim", "Hair", "PocketFront", "PocketBack", "OnSlip", "SlipDone", "SlipRim", "SlipDoneRim", "SoftRim" }) r[k] = SystemColors.WindowTextBrush; r["Track"] = SystemColors.GrayTextBrush;
         foreach (var k in new[] { "InkOver", "FillOver" }) r[k] = SystemColors.HighlightBrush; r["OnInk"] = SystemColors.WindowBrush;
         r["GroundColor"] = SystemColors.WindowColor; r["GroundClear"] = Color.FromArgb(0, SystemColors.WindowColor.R, SystemColors.WindowColor.G, SystemColors.WindowColor.B);
     }
@@ -198,15 +198,17 @@ static class Names
     public static string Fit(string t, Func<string, double> measure, double width)
     {
         if (string.IsNullOrEmpty(t) || measure(t) <= width) return t ?? "";
-        int low = 1, high = t.Length - 1; var best = "…";
+        int low = 1, high = t.Length - 1, cut = 0, from = t.Length; var best = "…";
         while (low <= high)
         {
             // A little less than half goes to the end, which holds the version and the extension.
             var keep = (low + high) / 2; var tail = Math.Max(1, keep * 2 / 5); var head = Math.Max(0, keep - tail);
             var s = t.Substring(0, head).TrimEnd() + "…" + t.Substring(t.Length - tail);
-            if (measure(s) <= width) { best = s; low = keep + 1; } else high = keep - 1;
+            if (measure(s) <= width) { best = s; cut = head; from = t.Length - tail; low = keep + 1; } else high = keep - 1;
         }
-        return best;
+        // "Photographs…site" rather than "Photograph…g site": the end starts with a whole word when one is near, and the beginning takes the room.
+        var gap = from < t.Length && t[from - 1] != ' ' ? t.IndexOf(' ', from, Math.Min(4, t.Length - from)) : -1; if (gap < 0 || gap == t.Length - 1) return best;
+        string With(int n) => t.Substring(0, n).TrimEnd() + "…" + t.Substring(gap + 1); while (cut < gap && measure(With(cut + 1)) <= width) cut++; return With(cut);
     }
 
     static readonly char[] Between = { ' ', '-', '_', '.' };
@@ -244,8 +246,8 @@ static class Names
             while (low <= high) { var half = (low + high) / 2; if (measure(t.Substring(start, half).TrimEnd()) <= width) { fit = half; low = half + 1; } else high = half - 1; }
             var end = start + fit;
             if (end < t.Length) { var cut = t.LastIndexOfAny(Between, end - 1, fit); if (cut >= start) end = cut + 1; }
-            // "Step 3 readable - proposals": the dash between two parts says nothing at the end of a line.
-            var line = t.Substring(start, end - start).TrimEnd(); if (line.EndsWith(" -") || line.EndsWith(" –")) line = line.Substring(0, line.Length - 2).TrimEnd(); if (line.Length > 0) lines.Add((start, line)); start = end;
+            // "Step 3 readable - proposals": the dash between two parts says nothing at the end of a line, nor at the start of the next.
+            if (start > 0 && end - start > 1 && t[start - 1] == ' ' && t[start] is '-' or '–' && t[start + 1] == ' ') start += 2; var line = t.Substring(start, end - start).TrimEnd(); if (line.EndsWith(" -") || line.EndsWith(" –")) line = line.Substring(0, line.Length - 2).TrimEnd(); if (line.Length > 0) lines.Add((start, line)); start = end;
         }
         return lines;
     }

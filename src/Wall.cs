@@ -300,8 +300,10 @@ sealed class Tile : Grid
             if (wait is { } w && !item.Waiting) { wait = null; if (VisualTreeHelper.GetParent(this) is Wall { Rolling: true }) up.Children.Remove(w); else { var come = Look.Ease(1, 180, from: 0); come.Completed += (_, _) => up.Children.Remove(w); face.BeginAnimation(OpacityProperty, come); } }
             if (item.PixelWide != wide) { wide = item.PixelWide; Measured?.Invoke(); } Pictured?.Invoke();
         }, nameof(Item.Thumb));
+        // The page of a PDF comes late too, and its buttons stand elsewhere than on a bare cover.
+        PropertyChangedEventManager.AddHandler(item, turned = (_, _) => Pictured?.Invoke(), nameof(Item.Page));
     }
-    readonly EventHandler<PropertyChangedEventArgs> arrived;
+    readonly EventHandler<PropertyChangedEventArgs> arrived, turned;
 
     public bool Large { set => face.Large = value; }
     /// <summary>True while "Copy path" lies on it.</summary>
@@ -379,7 +381,7 @@ sealed class Face : FrameworkElement
         if (order > 0)
         {
             // Where the ring was that picked it.
-            var c = new Point(r.Right - 14, r.Bottom - (item.HasPicture ? 14 : 18)); dc.DrawEllipse(Look.Get("Ink"), new Pen(Look.Get("Paper"), 2), c, 12, 12);
+            var c = Covers.Corner(item, r) - new Vector(14, 14) ?? new Point(r.Right - 14, r.Bottom - (item.HasPicture ? 14 : 18)); dc.DrawEllipse(Look.Get("Ink"), new Pen(Look.Get("Paper"), 2), c, 12, 12);
             var t = Look.Text(order.ToString(), 12, Look.Get("OnInk"), dpi, true); dc.DrawText(t, new Point(c.X - t.Width / 2, c.Y - t.Height / 2));
         }
         if (!item.Available) dc.Pop();

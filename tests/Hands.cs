@@ -119,7 +119,7 @@ static partial class Hands
 
     static void TestPulledAmongTheRest() => AtThePocket("among", s => s.FloatSeconds = 2, 4, (c, to, over) =>
     {
-        var w = PullOut(c, to, over); Check(Ghost(w), "the first instants belong to the pocket: the card lets the pointer through"); Check(Empty(c), "what is out is not in the pocket"); Check(w.Card.Bottom <= c.Home.Chip.Top || w.Card.Top >= c.Home.Chip.Bottom, "the card stands clear of the pocket, wherever the taskbar is"); Pump(120); Check(Ghost(w), "and still does while the pointer is on the pocket");
+        var w = PullOut(c, to, over); Check(Ghost(w), "the first instants belong to the pocket: the card lets the pointer through"); Check(Until(() => Empty(c), 1500), "what is out is not in the pocket"); Check(w.Card.Bottom <= c.Home.Chip.Top || w.Card.Top >= c.Home.Chip.Bottom, "the card stands clear of the pocket, wherever the taskbar is"); Pump(120); Check(Ghost(w), "and still does while the pointer is on the pocket");
         var old = c.Store.Latest; File.WriteAllText(Path.Combine(Of(c, "inbox"), "landed.txt"), "x"); Check(Until(() => c.Floats.Count == 2, 4000), "a download that lands meanwhile has a card of its own"); var news = c.Floats.Last(); Check(news.Items.Single().FileName == "landed.txt" && w.Items.Single() == old && !w.Leaving, "each one with its own file"); Check(!news.Card.Meets(w.Card), "side by side");
         to(new(5, 5)); over(Native.WM_MOUSELEAVE); Check(Until(() => c.Floats.Count == 1, 1500) && c.Floats.Contains(news), "the old one goes back"); Check(Shown(c) == old && !Empty(c), "in the pocket until the new one falls in"); Check(Until(() => c.Floats.Count == 0, 5000) && Shown(c) == c.Store.Latest && !Empty(c), "then the new one is there");
 
@@ -370,6 +370,18 @@ static partial class Hands
     {
         var c = Make("loupe", files: 14); c.Store.Add(Enumerable.Range(40, 14).Select(n => { var f = Path.Combine(Of(c, "inbox"), $"p{n}.png"); File.WriteAllBytes(f, Dib.ToPng(Pic(n))); return (f, ItemKind.File, DateTime.UtcNow.AddDays(-n)); }).ToList(), false); Pump(700); foreach (var f in c.Floats.ToList()) f.Leave(false); var p = Open(c); In<ToggleButton>(p, "Docs").IsChecked = false; In<TextBox>(p, "Query").Text = "p"; Pump(300); In<TextBox>(p, "Query").Text = ""; Pump(300);
         var loupe = (LoupeWindow)typeof(PanelWindow).GetField("loupe", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(p); p.Wall.Point(p.Wall.Items.First(i => i.IsImage), true); Pump(200); Key_(p, Key.Space); Check(Until(() => loupe.IsVisible, 1500), "Space shows a picture large"); for (var n = 0; n < 24; n++) { Key_(p, Key.Left); Pump(70); } Check(p.Wall.Offset > 0, "after a long walk back in time"); if (p.Wall.Under.HasPicture) Check(Until(() => loupe.IsVisible, 800), "it is still there"); Key_(p, Key.Space);
+    }
+
+    /// <summary>The page of a PDF is drawn after the panel is open: the buttons make room for it, and the ring lies on it or beside it, never across its edge.</summary>
+    static void TestLatePage()
+    {
+        var c = Make("latepage", files: 4); File.WriteAllText(Path.Combine(Of(c, "inbox"), "new.pdf"), "x"); Check(Until(() => c.Store.Items.Count == 5 && c.Floats.Count == 0, 9000), "a new PDF"); var p = Open(c); var i = p.Wall.Items[0]; p.Wall.Point(i, false); Pump(60); Button path = In<Button>(p, "Path"), pick = In<Button>(p, "Pick"); var r = p.Wall.SpotOf(i); Check(r.Width > 200 && r.Height > 120 && Canvas.GetLeft(path) > r.Left + 100, "on a bare cover the buttons stand at its right");
+        foreach (var (w, h, on) in new[] { (140, 198, true), (200, 112, false) })
+        {
+            typeof(Item).GetProperty("Page").SetValue(i, Pic(5, w, h)); typeof(Item).GetMethod("Changed", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(i, new object[] { "Page" }); Pump(60); var leaf = Covers.Leaf(i.Page, r); Rect ring = new(Canvas.GetLeft(pick) + 7, Canvas.GetTop(pick) + 7, 22, 22), pill = new(Canvas.GetLeft(path), Canvas.GetTop(path), path.ActualWidth, path.ActualHeight);
+            Check(pill.Left == r.Left + 9 && !pill.IntersectsWith(leaf), $"once the page of {w} x {h} is there, the pill is beside it: {pill}, {leaf}"); Check(on ? leaf.Contains(ring) && pick.Tag == null : !leaf.IntersectsWith(ring) && r.Contains(ring) && pick.Tag as string == "cover", $"the ring is {(on ? "on it" : "clear of it")}: {ring}");
+        }
+        p.Dismiss(); Until(() => !p.IsVisible, 1500);
     }
 
     static void TestPages()

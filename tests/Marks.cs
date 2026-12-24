@@ -79,12 +79,12 @@ static class MarkTests
 /// <summary>The same on the real window.</summary>
 static partial class Hands
 {
-    /// <summary>Goes from one point of the picture to another with the button down. In parts of it.</summary>
-    static void Sweep(MarkWindow w, double x0, double y0, double x1, double y1)
+    /// <summary>Goes from one point of the picture to another with the button down. In parts of it. "held" happens before the button is up again.</summary>
+    static void Sweep(MarkWindow w, double x0, double y0, double x1, double y1, Action held = null)
     {
         Native.GetWindowRect(w.Handle, out var o); var p = w.Picture; (int X, int Y) At(double t) => ((int)(p.Left - o.Left + p.Width * (x0 + (x1 - x0) * t)), (int)(p.Top - o.Top + p.Height * (y0 + (y1 - y0) * t))); IntPtr L((int X, int Y) a) => new(a.Y << 16 | a.X & 0xFFFF); var from = At(0); Hovering(w, from.X, from.Y);
         System.Windows.Interop.HwndSourceHook stay = (IntPtr _, int m, IntPtr _, IntPtr _, ref bool done) => { done |= m == 0x2A3; return IntPtr.Zero; }; var source = System.Windows.Interop.HwndSource.FromHwnd(w.Handle); source.AddHook(stay); var keys = new byte[256]; GetKeyboardState(keys); keys[1] = 0x80; SetKeyboardState(keys);
-        void Say(uint m, double t) { var a = At(t); Hovering(w, a.X, a.Y); Native.PostMessageW(w.Handle, m, new IntPtr(1), L(a)); Pump(25); } Say(Native.WM_LBUTTONDOWN, 0); for (var n = 1; n <= 5; n++) Say(Native.WM_MOUSEMOVE, n / 5.0); Native.PostMessageW(w.Handle, Native.WM_LBUTTONUP, IntPtr.Zero, L(At(1))); Pump(25); keys[1] = 0; SetKeyboardState(keys); if (!source.IsDisposed) source.RemoveHook(stay); Pump(30);
+        void Say(uint m, double t) { var a = At(t); Hovering(w, a.X, a.Y); Native.PostMessageW(w.Handle, m, new IntPtr(1), L(a)); Pump(25); } Say(Native.WM_LBUTTONDOWN, 0); for (var n = 1; n <= 5; n++) Say(Native.WM_MOUSEMOVE, n / 5.0); held?.Invoke(); Native.PostMessageW(w.Handle, Native.WM_LBUTTONUP, IntPtr.Zero, L(At(1))); Pump(25); keys[1] = 0; SetKeyboardState(keys); if (!source.IsDisposed) source.RemoveHook(stay); Pump(30);
     }
     static void MarkKey(Window w, Key k, bool ctrl = false, bool shift = false)
     {
@@ -119,6 +119,13 @@ static partial class Hands
         Sweep(w, 0.8, 0.9, 1.2, 1.4); Check(w.All.Count == 1 && w.All[0].Right < 320 && w.All[0].Bottom < 200, "a hand that goes out of the picture"); Check(Until(() => Given.EndsWith(Path.GetFileNameWithoutExtension(i.Path) + "-marked.png"), 4000), "what was pointed at: " + Given); var native = System.Windows.Interop.HwndSource.FromHwnd(w.Handle); Native.PostMessageW(w.Handle, Native.WM_DISPLAYCHANGE, IntPtr.Zero, IntPtr.Zero); Check(Until(() => w.Leaving, 800) && Until(() => c.Marker == null, 2000), "it closes when the screens change");
         string Heads(params Item[] of) { void No() { } return string.Join("|", Menus.Of(c, of, true, No, _ => { }, No, No, No, _ => { }, No, No, No).Items.OfType<MenuItem>().Select(x => x.Header + " " + x.InputGestureText)); } Check(Heads(i).Contains("Copy text Ctrl+T|Mark a spot Ctrl+M|"), "in the menu of a picture: " + Heads(i)); Check(!Heads(pdf).Contains("Mark") && !Heads(i, pdf).Contains("Mark"), "and of nothing else");
         var many = new FloatWindow(c, new[] { i, pdf }, null); Check(In<Button>(many, "Spot").Visibility == Visibility.Collapsed, "nor on a pile"); var doc = new FloatWindow(c, new[] { pdf }, null); Check(In<Button>(doc, "Spot").Visibility == Visibility.Collapsed, "nor on a document"); foreach (var f in new[] { many, doc }) f.Discard();
+    }
+
+    static void TestMarkByKeyboard()
+    {
+        var c = Make("markkeys", files: 1); c.Spot(c.Store.Items[0], new(5, 5)); var w = Marker(c); Pump(300); Sweep(w, 0.2, 0.2, 0.6, 0.5); Until(() => Said(w) == "Copied", 4000); var met = new HashSet<string>(); w.Focus(); for (var n = 0; n < 6; n++) { ((Keyboard.FocusedElement as UIElement) ?? w).MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)); if (Keyboard.FocusedElement is Button b) met.Add(b.Name); }
+        Check(string.Join(" ", met.OrderBy(x => x)) == "Close Path Undo", "Tab reaches the three buttons: " + string.Join(" ", met)); Check(System.Windows.Automation.AutomationProperties.GetLiveSetting(In<TextBlock>(w, "Said")) == System.Windows.Automation.AutomationLiveSetting.Polite, "and what happened is told aloud");
+        In<Button>(w, "Path").Focus(); MarkKey(w, Key.Enter); Check(!w.Leaving, "Enter belongs to the button that has the keyboard"); Click(In<Button>(w, "Path")); Check(!In<Button>(w, "Path").IsKeyboardFocused, "which lets go of it once pressed"); MarkKey(w, Key.Enter); Check(w.Leaving && Until(() => c.Marker == null, 2000), "then Enter closes");
     }
 
     static void TestMarkNotSaved()
@@ -162,12 +169,35 @@ static partial class Hands
     {
         var c = Make("markrest", files: 1); var i = c.Store.Items[0]; c.Spot(i, new(5, 5)); var w = Marker(c); Pump(300);
         // Memory is not tidied up under the hand: that stops everything for a moment. It would be after two seconds, and twice in a row; the test before this one may do it a little earlier.
-        c.Settle(); Pump(1700); var rounds = GC.CollectionCount(2); Pump(700); rounds = GC.CollectionCount(2) - rounds; Check(rounds < 2, "no tidying up while a picture is being marked: " + rounds);
+        Sweep(w, 0.2, 0.2, 0.6, 0.5, () => { c.Settle(); Pump(1700); var rounds = GC.CollectionCount(2); Pump(700); rounds = GC.CollectionCount(2) - rounds; Check(Mouse.Captured != null && rounds < 2, "no tidying up while the hand draws: " + rounds); });
+        // Between two boxes it is, or each would add its whole pictures to those of the one before.
+        Until(() => Said(w) == "Copied", 4000); var litter = Litter(); Check(Until(() => !litter.IsAlive, 6000) && c.Marker == w, "but once it rests, with the window still open"); MarkKey(w, Key.Z, ctrl: true); Until(() => !Secret<bool>(w, "busy"), 3000);
         // The file changed since it came into the list, and a box was drawn on the old one before that was known.
         ((List<Rect>)w.All).Add(new Rect(10, 10, 50, 50)); var mark = Secret<Marking>(w, "mark"); mark.Whole = null; Call(w, "Renew"); Check(Secret<bool>(w, "busy") && In<Button>(w, "Undo").IsVisible, "it waits for the picture"); Pump(500); Call(w, "Read", Pic(5, 500, 300), (96.0, 96.0), c.HomeAt(new(5, 5)), null); Pump(200); Check(w.All.Count == 0 && !Secret<bool>(w, "busy") && !In<Button>(w, "Undo").IsVisible && In<TextBlock>(w, "Hint").IsVisible, "with another picture it begins again"); Sweep(w, 0.2, 0.2, 0.6, 0.5); Check(Until(() => Said(w) == "Copied", 4000) && Pictures.Measure(Given) is (500, 300), "and works: " + Said(w));
         // The end of the program, with one more box on its way.
         var file = Given; var gate = Stall(c); Sweep(w, 0.5, 0.5, 0.9, 0.9); var one = File.ReadAllBytes(file); Task.Delay(200).ContinueWith(_ => gate.Set()); c.Dispose(); Pump(200); Check(!File.ReadAllBytes(file).SequenceEqual(one) && File.ReadAllText(Path.Combine(Of(c, "data"), "items.tsv")).Contains("-marked.png"), "the last box is saved before the end"); w.Leave(); Until(() => c.Marker == null, 1500);
     }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static WeakReference[] Marked(Core c)
+    {
+        c.Spot(c.Store.Items.First(i => i.IsImage), new(5, 5)); var w = Marker(c); Pump(300); Sweep(w, 0.2, 0.2, 0.6, 0.5); Check(Until(() => Said(w) == "Copied", 4000), "copied"); w.Leave(); Check(Until(() => c.Marker == null, 2000), "closed"); return new[] { new WeakReference(w), new WeakReference(Secret<Marking>(w, "mark").Whole) };
+    }
+
+    static void TestMarkLeavesNoWeight()
+    {
+        // The terminal remembers for hours what was copied, but not from where.
+        var c = Make("markweight", files: 1); var left = Marked(c); Check(Until(() => left.All(r => !r.IsAlive), 9000), "closed, neither the window nor its picture stays in memory: " + left.Count(r => r.IsAlive)); Check(clip.Has(Formats.Files), "while the copy is still there");
+    }
+
+    /// <summary>What lands while a picture is marked goes straight into the pocket, and nothing is read ahead under the hand.</summary>
+    static void TestMarkIsLeftInPeace() => Calmly("markpeace", (c, a, older) =>
+    {
+        var i = Comes(c, "page.png", "Boarding pass"); Until(() => c.Floats.Count == 1, 3000); c.Spot(i, new(5, 5)); var w = Marker(c); Until(() => c.Floats.Count == 0, 6000); time += 10; Check(a.Next(c.Around) is { Item: null, Wait: > 0 and <= 2 }, "nothing is read meanwhile: " + a.Next(c.Around));
+        File.WriteAllText(Path.Combine(Of(c, "inbox"), "download.txt"), "x"); Check(Until(() => c.Store.Latest.FileName == "download.txt", 5000), "a download ends"); Pump(600); Check(c.Floats.Count == 0 && c.Marker == w, "no card comes over the picture"); Check(Until(() => Shown(c)?.FileName == "download.txt", 1500), "it is in the pocket");
+        // What was marked counts as just arrived, on the battery too.
+        plugged = false; Pump(200); Sweep(w, 0.2, 0.2, 0.6, 0.5); Check(Until(() => Said(w) == "Copied", 4000), "marked"); var made = c.Store.Latest; w.Leave(); Until(() => c.Marker == null, 2000); time += 5; a.Step(); Check(Until(() => made.Inside != null, 9000), "the marked picture is read a few seconds later, like all that is new");
+    }, s => s.FloatFiles = true);
 
     /// <summary>A box as large as the screen allows, with one more around it: the most there is to paint at each move.</summary>
     static void TestMarkFollowsTheHand()

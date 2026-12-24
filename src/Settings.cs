@@ -122,6 +122,15 @@ sealed class Shortcut
         return vk is >= 0x70 and <= 0x87 || (mods & (Alt | Ctrl | Win)) != 0;
     }
 
+    /// <summary>What people press all day in other programs, like Ctrl+C, F5 or Alt+F4: it would not reach them any more. Asked for new keys only, whoever wrote it in the file wants it.</summary>
+    public bool IsNeeded => Mods switch
+    {
+        Ctrl => Vk is 0x08 or 0x09 or 0x0D or (>= 0x21 and <= 0x28) or 0x2D or 0x2E or (>= 0x30 and <= 0x5A),
+        Alt => Vk is 0x09 or 0x0D or 0x1B or (>= 0x21 and <= 0x28) or 0x73,
+        0 or Shift => Vk < 0x7C,
+        _ => false,
+    };
+
     public static Shortcut Parse(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
@@ -166,6 +175,9 @@ sealed class Shortcut
         return string.Join("+", parts);
     }
 
+    /// <summary>The keys that Windows names in its own language, and often after another one: Page Down after the 3 of the number pad, the one that mutes the sound after the D.</summary>
+    static string Known(uint vk) => vk switch { 0x08 => "Backspace", 0x09 => "Tab", 0x13 => "Pause", 0x1B => "Esc", 0x21 => "Page Up", 0x22 => "Page Down", 0x23 => "End", 0x24 => "Home", 0x25 => "Left", 0x26 => "Up", 0x27 => "Right", 0x28 => "Down", 0x2C => "Print Screen", 0x2D => "Insert", 0x2E => "Delete", 0x5D => "Menu", 0x6F => "/", 0x90 => "Num Lock", >= 0xA6 and <= 0xB7 => "Media key", _ => null };
+
     /// <summary>One label per key, as printed on this keyboard.</summary>
     public IEnumerable<string> Labels()
     {
@@ -173,7 +185,7 @@ sealed class Shortcut
         {
             if (!p.StartsWith("#", StringComparison.Ordinal)) { yield return p; continue; }
             var s = new StringBuilder(64);
-            yield return Native.GetKeyNameTextW((int)(Native.MapVirtualKeyW(Vk, 0) << 16), s, 64) > 0 ? s.ToString() : p;
+            yield return Known(Vk) ?? (Native.GetKeyNameTextW((int)(Native.MapVirtualKeyW(Vk, 0) << 16), s, 64) > 0 ? s.ToString() : p);
         }
     }
 }

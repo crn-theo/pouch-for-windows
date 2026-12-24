@@ -53,6 +53,9 @@ sealed partial class Core
         catch (Exception e) when (Pictures.IsDecodeError(e)) { return new(); }
     }
 
+    /// <summary>For the terminal, which keeps it for hours. Written where it is used, it would hold on to all that stands there: the window that asked, and its picture.</summary>
+    static Func<IEnumerable<Block>> Later(string[] paths) => () => PixelsOf(paths);
+
     void MarkUsed(IEnumerable<string> paths) { foreach (var p in paths) if (Store.Find(p) is { } i) i.Used = true; }
     static string[] Present(IEnumerable<Item> items) { var l = items.Where(i => Files.IsRemote(i.Path) ? i.Available : i.Exists).ToList(); foreach (var i in l) i.Used = true; return l.Select(i => i.Path).ToArray(); }
 
@@ -67,7 +70,7 @@ sealed partial class Core
         copies++; terminal.Forget(); hub.Put(() => BlocksFor(paths), null, seq => ui.BeginInvoke(new Action(() =>
         {
             // The card floats without taking the focus: the terminal may be in front already.
-            if (seq != 0) { handed = seq; terminal.Remember(seq, paths, () => PixelsOf(paths)); terminal.OnForeground(Native.GetForegroundWindow()); }
+            if (seq != 0) { handed = seq; terminal.Remember(seq, paths, Later(paths)); terminal.OnForeground(Native.GetForegroundWindow()); }
             done(seq != 0 ? "Copied" : ClipboardBusy, seq != 0);
         })));
     }
@@ -126,7 +129,7 @@ sealed partial class Core
 
     Ahead ahead;
     /// <summary>What goes on around us, for the one who reads ahead. Before the user pressed Start, nothing is read.</summary>
-    internal Moment Around => new(Ahead.Time(), Ahead.Calm(), Ahead.Plugged(), Settings.FirstRun || Paused || panel.IsOpen || looking || Ahead.Film(), options != null || Asking || dragged != null || DragOut.Active || floats.Any(f => !f.Kept));
+    internal Moment Around => new(Ahead.Time(), Ahead.Calm(), Ahead.Plugged(), Settings.FirstRun || Paused || panel.IsOpen || looking || Ahead.Film(), options != null || marking != null || Asking || dragged != null || DragOut.Active || floats.Any(f => !f.Kept));
 
     /// <summary>Reads one file before anybody asks. "done" is told on the UI thread: false when this file is not for that or could not be read, null when somebody came first.</summary>
     internal void ReadAhead(Item i, Haste haste, Action<bool?> done)
@@ -191,7 +194,7 @@ sealed partial class Core
             copies++; terminal.Forget(); panel.Dismiss(whileTrue: () => KeysDown);
             var seq = await Put(() => path ? Formats.ForText(text) : BlocksFor(paths));
             if (seq == 0) { Tell("Clipboard is busy", 3, failure: true); return; }
-            if (!path) terminal.Remember(seq, paths, () => PixelsOf(paths));
+            if (!path) terminal.Remember(seq, paths, Later(paths));
             try
             {
                 for (var i = 0; i < 100 && KeysDown; i++) await Task.Delay(15);
@@ -204,7 +207,7 @@ sealed partial class Core
                 await Task.Delay(30); Press(cls == "mintty" ? (ushort)0x10 : (ushort)0x11, cls == "mintty" ? (ushort)0x2D : (ushort)0x56);
             }
             // From an Open window, picture and file come back once the user leaves it. Only from now on: a window passing by would take the path away before the keys arrive.
-            finally { if (picker && !asPath) terminal.Remember(seq, paths, () => PixelsOf(paths), text); }
+            finally { if (picker && !asPath) terminal.Remember(seq, paths, Later(paths), text); }
         }
         catch (Exception e) { Log.Write("pasting", e); }
     }

@@ -157,10 +157,17 @@ sealed class PanelWindow : Popup
         stale = false; wall.Unpick(i => !core.Store.Items.Contains(i)); wall.Show(want, IsOpen); Refit(IsOpen); RefreshBar(); PlaceButtons();
     }
 
+    /// <summary>Under the title of an empty wall: only what will really bring something.</summary>
+    internal static string Hope(Settings s, bool shotsOnly = false, bool docsOnly = false)
+    {
+        bool shots = s.WatchScreenshots, files = s.WatchDownloads; if (shotsOnly) return shots ? "The next one will land here" : "They are turned off in Settings";
+        return docsOnly && files ? "Downloads will land here" : !docsOnly && shots ? files ? "Take a screenshot or download a file" : "Take a screenshot" : !docsOnly && files ? "Download a file" : s.ExtraFolderList.Any() ? "New files in your folders will land here" : "Drop a file here to keep it";
+    }
+
     void Refit(bool animate)
     {
         double high; bool shotsOnly = shots.IsChecked == true, docsOnly = docs.IsChecked == true, empty = wall.Items.Count == 0 && query.Text.Length == 0; Seen(Get<StackPanel>("Empty"), empty);
-        if (empty) { Get<TextBlock>("EmptyTitle").Text = shotsOnly ? "No screenshots yet" : docsOnly ? "No files yet" : "Nothing here yet"; Get<TextBlock>("EmptyText").Text = shotsOnly ? "The next one will land here" : docsOnly ? "Downloads will land here" : "Take a screenshot or download a file"; }
+        if (empty) { Get<TextBlock>("EmptyTitle").Text = shotsOnly ? "No screenshots yet" : docsOnly ? "No files yet" : "Nothing here yet"; Get<TextBlock>("EmptyText").Text = Hope(core.Settings, shotsOnly, docsOnly); }
         if (empty) high = 216;
         else { var fit = Math.Max(2, Math.Min(MostRows, (int)((room - Wall.Foot - Wall.Pad) / Wall.Step))); high = Wall.Foot + (wall.Rows == 0 ? 0 : Math.Min(fit, wall.Rows) * Wall.Step + (wall.Rows > fit ? Wall.Peek : Wall.Pad - 2)); }
         high = Math.Min(high, room); var from = view.ActualHeight; view.BeginAnimation(HeightProperty, null); view.Height = high;
@@ -253,7 +260,9 @@ sealed class PanelWindow : Popup
         // On a picture the two buttons nest in the corners, to hide as little as they can. On a cover they line up with the name, and on a large one they leave the left to its icon.
         double inset = !cover ? 7 : wide ? 16 : 11, high = big ? 32 : 28, y = r.Bottom - inset + 2 - high; path.Tag = stamped ? "done" : null; path.Height = high; path.Padding = new Thickness(big ? 14 : 12, 0, big ? 14 : 12, 0);
         path.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); var left = wide ? r.Right - inset + 2 - path.DesiredSize.Width : r.Left + inset - 2;
-        Canvas.SetLeft(path, left); Canvas.SetTop(path, y); Canvas.SetLeft(pick, wide ? left - 38 : r.Right - inset + (cover ? 10 : 6) - 36); Canvas.SetTop(pick, y + high / 2 - 18); pick.Tag = wall.Picked.Contains(on) ? "picked" : cover && !(big && on.Page != null) ? "cover" : null;
+        Canvas.SetLeft(path, left); Canvas.SetTop(path, y);
+        var page = Covers.Corner(on, r); var at = page - new Vector(19, 19) ?? new Point(wide ? left - 20 : r.Right - inset + (cover ? 10 : 6) - 18, y + high / 2);
+        Canvas.SetLeft(pick, at.X - 18); Canvas.SetTop(pick, at.Y - 18); pick.Tag = wall.Picked.Contains(on) ? "picked" : cover && page == null ? "cover" : null;
         if (pillOn != on || !show) { if (wall.TileOf(pillOn) is { } old) old.Covered = false; } if (show && wall.TileOf(on) is { } now) now.Covered = !wide;
         if (pillOn == on || !show) { pillOn = show ? on : null; return; }
         pillOn = on; path.BeginAnimation(OpacityProperty, Look.Ease(1, 160, from: 0)); var s = (ScaleTransform)path.RenderTransform; foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) s.BeginAnimation(p, Look.Ease(1, 200, from: 0.86));

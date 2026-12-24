@@ -312,8 +312,19 @@ static class Log
 {
     static readonly object Gate = new();
     public static string Target;
+    static List<string> held;
+
+    /// <summary>Before the user pressed Start nothing is written, not even here: until then the lines wait in memory.</summary>
+    public static void Hold(bool on) { lock (Gate) held = on ? new() : null; }
+    public static void Release() { List<string> all; lock (Gate) { all = held; held = null; } if (all != null) foreach (var line in all) Append(line); }
 
     public static void Write(string what, Exception e = null)
+    {
+        var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {what}{(e == null ? "" : "  " + e.GetType().Name + " 0x" + e.HResult.ToString("X8") + "\r\n" + e.StackTrace)}\r\n";
+        lock (Gate) if (held != null) { if (held.Count < 100) held.Add(line); return; } Append(line);
+    }
+
+    static void Append(string line)
     {
         if (Target == null) return;
         try
@@ -322,7 +333,7 @@ static class Log
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(Target));
                 if (File.Exists(Target) && new FileInfo(Target).Length > 200_000) File.Delete(Target);
-                File.AppendAllText(Target, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {what}{(e == null ? "" : "  " + e.GetType().Name + " 0x" + e.HResult.ToString("X8") + "\r\n" + e.StackTrace)}\r\n");
+                File.AppendAllText(Target, line);
             }
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
